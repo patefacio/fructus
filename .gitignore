@@ -25,3 +25,14 @@ replay_pid*
 
 # Kotlin Gradle plugin data, see https://kotlinlang.org/docs/whatsnew20.html#new-directory-for-kotlin-data-in-gradle-projects
 .kotlin/
+
+# Gradle and IDE
+.gradle/
+build/
+.kotlin/
+.idea/
+local.properties
+.DS_Store
+
+# The wrapper jar is needed to build (the *.jar rule above would drop it)
+!gradle/wrapper/gradle-wrapper.jar
