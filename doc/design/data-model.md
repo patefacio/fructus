@@ -62,19 +62,25 @@ observations are CSV, so that anyone in Python, R or a spreadsheet can open them
 A Frictionless `datapackage.json` can be generated from the descriptors for tools that read that
 format.
 
-## Not yet decided
+## Settled in review (2026-12-13)
 
-- **How values are written in CSV.** Keeping the source's own digits avoids rounding churn in diffs.
-  Normalizing to a fixed precision is simpler to read. Leaning toward the source's digits.
-- **Series id scheme.** Ids are stable and never reused. Whether they encode facets
-  (`us-large-cap-blend-tr`) or stay opaque is open.
-- **How close total return must be to price plus income** before validation flags it. Sources
-  that reinvest within the period will not match exactly.
-- **Monthly to annual.** Whether annual series are stored even when monthly exists, or derived by
-  compounding. Storing them keeps the published annual figures checkable.
-- **Corporate action events.** Not modeled. At annual and monthly grain, asset-class returns
-  already include them. If fructus later stores raw fund prices, an event table (dividends,
-  splits) is added beside the observations, on the CRSP principle: store raw values and events,
-  and derive adjusted values.
-- **Currency views.** An international series is stored in the currency its source uses. Whether
-  fructus also offers a converted view, and from which exchange-rate series, is open.
+- **Facets stay enums**, and a new component is a new `Observation` field. Both are schema changes
+  on purpose.
+- **CSV keeps the source's own digits.** A value is written exactly as its source gives it (after a
+  percent-to-fraction conversion, which only moves the decimal point), so re-importing an
+  unchanged source produces no diff.
+- **Series ids are readable names, never parsed.** `simba-us-total-stock-market`, not a code built
+  from facets. What a series is lives in its descriptor, so correcting a facet never forces a
+  rename.
+- **Total versus price plus income** may differ by `additivity_tolerance`, default 0.005 per
+  period, before validation flags the observation. Reinvesting within the period opens a gap of
+  roughly income times price return over two, about 0.003 in a year with a 30% price gain and 2%
+  income.
+- **Annual series are stored even when monthly exists**, so the figures a source publishes stay
+  checkable. Validation compounds the monthly series and compares.
+- **Currency is recorded, not converted.** Every series names its ISO 4217 currency and whether it
+  is hedged. Converting between currencies is the client's job.
+- **Corporate action events wait.** At annual and monthly grain, asset-class returns already
+  include them. If fructus later stores raw fund prices, an event table (dividends, splits) is
+  added beside the observations, on the CRSP principle: store raw values and events, and derive
+  adjusted values.

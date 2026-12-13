@@ -104,8 +104,9 @@ message Fund {
 /* Everything about a series except its observations. */
 message SeriesDescriptor {
   /*
-    Stable id, lowercase with hyphens, such as "us-large-cap-blend-tr". Never reused for a
-    different series.
+    Stable id, lowercase with hyphens, such as "simba-us-total-stock-market". It is a readable
+    name, never parsed for meaning: what a series is lives in the fields below, so a corrected facet
+    never forces a rename. Never reused for a different series.
   */
   string id = 1;
 
@@ -129,11 +130,29 @@ message SeriesDescriptor {
   /* For `BASIS_REAL`: the id of the price index series the values were deflated by. */
   string deflator_series_id = 8;
 
-  /* ISO 4217 currency code, such as "USD". Empty for a price index. */
+  /*
+    ISO 4217 code of the currency the values are measured in, such as "USD". Values stay in the
+    currency their source uses; fructus does not convert them. An international series measured
+    in dollars is "USD", and its returns include the currency's moves unless `currency_hedged`.
+    Empty for a price index.
+  */
   string currency = 9;
+
+  /*
+    True when the series hedges foreign currency back to `currency`, as many international bond
+    funds do. Its returns then carry little of the currency's moves.
+  */
+  bool currency_hedged = 20;
 
   /* The components the series carries, in the order of its CSV columns. */
   repeated Component components = 10;
+
+  /*
+    How far total return may differ from price return plus income return in one period before
+    validation flags the observation. Sources that reinvest income within the period do not add up
+    exactly: the gap is roughly income times price return over two. Unset means 0.005.
+  */
+  optional double additivity_tolerance = 21;
 
   Measurement measurement = 11;
 
