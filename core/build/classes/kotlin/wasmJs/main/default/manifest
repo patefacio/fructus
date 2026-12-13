@@ -1,0 +1,11 @@
+abi_version=2.3.0
+builtins_platform=WASM
+compiler_version=2.3.20
+ir_signature_versions=1,2
+jsOutputName=fructus-core
+language_features=+AllowAnyAsAnActualTypeForExpectInterface +JsAllowImplementingFunctionInterface +MultiPlatformProjects
+metadata_version=2.3.0
+serializedIrFileFingerprints=6j1vfl90r0dw.34rnkvtxz15mz
+serializedKlibFingerprint=p4eya944s2x3.2j9ke6450rpfd
+unique_name=com.plusauri\:core
+wasm_targets=wasm-js
