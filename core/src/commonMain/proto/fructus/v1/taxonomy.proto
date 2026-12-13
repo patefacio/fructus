@@ -1,0 +1,226 @@
+/*
+  What a series measures: an asset class or a price index.
+
+  These facets *classify* a series so that it can be found, compared and mapped. They do not
+  *define* it. Two series with the same facets can still differ: the S&P 500 and the CRSP US Large
+  Cap index are both US large-cap blend equity. A series is identified by its id, and its
+  description and provenance define exactly what it is.
+*/
+
+syntax = "proto3";
+
+package fructus.v1;
+
+option java_package = "fructus.model";
+
+/* What a series measures. */
+message Subject {
+  oneof kind {
+    AssetClass asset_class = 1;
+    PriceIndex price_index = 2;
+  }
+}
+
+/* Where the issuers of an asset are, or which economy a price index covers. */
+enum Region {
+  REGION_UNSPECIFIED = 0;
+
+  /* One country, named by `country`. */
+  REGION_COUNTRY = 1;
+
+  /* Developed markets outside the US. */
+  REGION_DEVELOPED_EX_US = 2;
+
+  REGION_EMERGING = 3;
+
+  /* Developed and emerging markets outside the US. */
+  REGION_GLOBAL_EX_US = 4;
+
+  /* Developed and emerging markets, the US included. */
+  REGION_GLOBAL = 5;
+
+  /* Developed Europe. */
+  REGION_EUROPE = 6;
+
+  /* Developed Asia-Pacific. */
+  REGION_PACIFIC = 7;
+}
+
+/* The economy or market a series belongs to. */
+message Geography {
+  Region region = 1;
+
+  /* ISO 3166-1 alpha-2 code, such as "US" or "JP". Set when `region` is `REGION_COUNTRY`. */
+  string country = 2;
+}
+
+/* An asset class: a geography, plus the facets of one kind of asset. */
+message AssetClass {
+  Geography geography = 1;
+
+  oneof facets {
+    EquityFacets equity = 2;
+    FixedIncomeFacets fixed_income = 3;
+    CashFacets cash = 4;
+    RealEstateFacets real_estate = 5;
+    CommodityFacets commodity = 6;
+    MixedFacets mixed = 7;
+  }
+}
+
+enum EquitySize {
+  EQUITY_SIZE_UNSPECIFIED = 0;
+
+  /* The whole market, every size. */
+  EQUITY_SIZE_TOTAL_MARKET = 1;
+  EQUITY_SIZE_LARGE = 2;
+  EQUITY_SIZE_MID = 3;
+  EQUITY_SIZE_SMALL = 4;
+  EQUITY_SIZE_MICRO = 5;
+
+  /* Large and mid caps together. */
+  EQUITY_SIZE_LARGE_MID = 6;
+
+  /* Small and mid caps together: the market outside the large caps. */
+  EQUITY_SIZE_SMALL_MID = 7;
+}
+
+enum EquityStyle {
+  EQUITY_STYLE_UNSPECIFIED = 0;
+  EQUITY_STYLE_BLEND = 1;
+  EQUITY_STYLE_VALUE = 2;
+  EQUITY_STYLE_GROWTH = 3;
+}
+
+message EquityFacets {
+  EquitySize size = 1;
+  EquityStyle style = 2;
+}
+
+enum Issuer {
+  ISSUER_UNSPECIFIED = 0;
+
+  /* A national government, such as US Treasuries. */
+  ISSUER_GOVERNMENT = 1;
+
+  /* Government agencies and government-sponsored enterprises. */
+  ISSUER_AGENCY = 2;
+  ISSUER_CORPORATE = 3;
+
+  /* State and local governments. US municipal bonds. */
+  ISSUER_MUNICIPAL = 4;
+
+  /* Mortgage-backed securities. */
+  ISSUER_MORTGAGE = 5;
+
+  /* A broad mix of issuers, such as an aggregate bond index. */
+  ISSUER_AGGREGATE = 6;
+}
+
+enum MaturityBucket {
+  MATURITY_BUCKET_UNSPECIFIED = 0;
+  MATURITY_BUCKET_SHORT = 1;
+  MATURITY_BUCKET_INTERMEDIATE = 2;
+  MATURITY_BUCKET_LONG = 3;
+
+  /* All maturities. */
+  MATURITY_BUCKET_ALL = 4;
+}
+
+enum CreditQuality {
+  CREDIT_QUALITY_UNSPECIFIED = 0;
+  CREDIT_QUALITY_INVESTMENT_GRADE = 1;
+  CREDIT_QUALITY_HIGH_YIELD = 2;
+
+  /* Investment grade and high yield together. */
+  CREDIT_QUALITY_MIXED = 3;
+}
+
+message FixedIncomeFacets {
+  Issuer issuer = 1;
+  MaturityBucket maturity = 2;
+
+  /*
+    For a constant-maturity series, often reconstructed from yields: its maturity in years, such
+    as 10 for a 10-year Treasury. 0 when the series holds a range of maturities.
+  */
+  double constant_maturity_years = 3;
+
+  CreditQuality credit = 4;
+
+  /* True for inflation-linked bonds, such as TIPS. */
+  bool inflation_linked = 5;
+}
+
+enum CashInstrument {
+  CASH_INSTRUMENT_UNSPECIFIED = 0;
+  CASH_INSTRUMENT_TREASURY_BILL = 1;
+  CASH_INSTRUMENT_MONEY_MARKET = 2;
+  CASH_INSTRUMENT_COMMERCIAL_PAPER = 3;
+  CASH_INSTRUMENT_BANK_DEPOSIT = 4;
+}
+
+message CashFacets {
+  CashInstrument instrument = 1;
+}
+
+enum RealEstateKind {
+  REAL_ESTATE_KIND_UNSPECIFIED = 0;
+
+  /* Listed real estate investment trusts. */
+  REAL_ESTATE_KIND_REIT = 1;
+
+  /* Directly held residential property, such as a house-price and rent series. */
+  REAL_ESTATE_KIND_RESIDENTIAL = 2;
+
+  /* Directly held commercial property. */
+  REAL_ESTATE_KIND_COMMERCIAL = 3;
+}
+
+message RealEstateFacets {
+  RealEstateKind kind = 1;
+}
+
+enum CommodityKind {
+  COMMODITY_KIND_UNSPECIFIED = 0;
+
+  /* A broad basket, such as a diversified commodity futures index. */
+  COMMODITY_KIND_BROAD = 1;
+  COMMODITY_KIND_GOLD = 2;
+  COMMODITY_KIND_SILVER = 3;
+  COMMODITY_KIND_ENERGY = 4;
+}
+
+message CommodityFacets {
+  CommodityKind kind = 1;
+}
+
+/* A blend of asset classes held as one, such as a balanced fund. */
+message MixedFacets {
+  /* The target share in equities, 0 to 1. 0 when there is no fixed target. */
+  double equity_fraction = 1;
+}
+
+enum PriceIndexScope {
+  PRICE_INDEX_SCOPE_UNSPECIFIED = 0;
+
+  /* Prices paid by consumers, such as the US CPI-U. */
+  PRICE_INDEX_SCOPE_CONSUMER = 1;
+
+  /* Prices received by producers. */
+  PRICE_INDEX_SCOPE_PRODUCER = 2;
+
+  /* The price level of the whole economy's output, such as a GDP deflator. */
+  PRICE_INDEX_SCOPE_ECONOMY = 3;
+}
+
+/* A price index: the inflation series that real returns are deflated by. */
+message PriceIndex {
+  Geography geography = 1;
+  PriceIndexScope scope = 2;
+
+  /* The publisher's name for the index, such as "CPI-U" or "HICP". */
+  string name = 3;
+
+  bool seasonally_adjusted = 4;
+}

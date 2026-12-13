@@ -1,0 +1,50 @@
+/*
+  Time: how often a series is observed, and which period an observation covers.
+*/
+
+syntax = "proto3";
+
+package fructus.v1;
+
+option java_package = "fructus.model";
+
+/* How often a series has an observation. */
+enum Frequency {
+  FREQUENCY_UNSPECIFIED = 0;
+  FREQUENCY_ANNUAL = 1;
+  FREQUENCY_MONTHLY = 2;
+  FREQUENCY_QUARTERLY = 3;
+}
+
+/*
+  One period of a series. An annual period sets only `year`; a monthly period also sets `month`;
+  a quarterly period sets `quarter`.
+
+  A year means the calendar year unless the series says otherwise
+  (`SeriesDescriptor.year_end_month`).
+*/
+message Period {
+  int32 year = 1;
+
+  /* 1 to 12 for a monthly period. 0 for any other frequency. */
+  int32 month = 2;
+
+  /* 1 to 4 for a quarterly period. 0 for any other frequency. */
+  int32 quarter = 3;
+}
+
+/*
+  How a period's value relates to the underlying level, for values that are changes in a level.
+  It matters most for inflation: the same price index gives different annual rates measured
+  December to December than measured as the change in its annual average.
+*/
+enum Measurement {
+  /*
+    From the end of the previous period to the end of this one. Every return is measured this way,
+    and it is the default.
+  */
+  MEASUREMENT_POINT_TO_POINT = 0;
+
+  /* The change in the period's average level from the previous period's average level. */
+  MEASUREMENT_AVERAGE_TO_AVERAGE = 1;
+}

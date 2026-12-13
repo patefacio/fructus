@@ -1,0 +1,152 @@
+/*
+  Where a series came from, under what terms, how it was put together, and how it has changed.
+
+  In historical data, sources are the fixed point; standards are not (Gram et al., EURHISFIRM). So
+  every value in fructus traces to a source through a segment, and a correction is a recorded
+  revision, never a silent overwrite.
+*/
+
+syntax = "proto3";
+
+import "fructus/v1/period.proto";
+
+package fructus.v1;
+
+option java_package = "fructus.model";
+
+/* A publication, data set or spreadsheet that values were taken from. */
+message Source {
+  /* Stable id, lowercase with hyphens, such as "simba-backtesting-spreadsheet". */
+  string id = 1;
+
+  string title = 2;
+
+  /* The people or organization responsible for the source. */
+  repeated string authors = 3;
+
+  string url = 4;
+
+  /* A full citation, for academic sources. */
+  string citation = 5;
+
+  /*
+    The source's own version, edition or release, as it names it, such as "2024 revision 3".
+    Empty when the source has none.
+  */
+  string edition = 6;
+
+  /* When the values were retrieved, as YYYY-MM-DD. */
+  string retrieved_on = 7;
+
+  Terms terms = 8;
+
+  string notes = 9;
+}
+
+/* Whether a source's values may be copied into this repository and passed on. */
+enum Redistribution {
+  /* Not yet checked. Treated as not permitted. */
+  REDISTRIBUTION_UNKNOWN = 0;
+
+  REDISTRIBUTION_PERMITTED = 1;
+
+  /* Permitted when the attribution in `Terms.attribution` goes with it. */
+  REDISTRIBUTION_PERMITTED_WITH_ATTRIBUTION = 2;
+
+  /* Permitted for noncommercial use only. */
+  REDISTRIBUTION_NONCOMMERCIAL = 3;
+
+  /*
+    Not permitted. The series ships as a recipe for fetching the values from the source, and its
+    values are not in the repository.
+  */
+  REDISTRIBUTION_NOT_PERMITTED = 4;
+}
+
+/* The terms a source is offered under. */
+message Terms {
+  /* SPDX license id, such as "CC-BY-4.0". Empty when the terms are not a standard license. */
+  string license = 1;
+
+  string terms_url = 2;
+
+  /* The terms in a sentence or two, in our words, with the date they were read. */
+  string summary = 3;
+
+  Redistribution redistribution = 4;
+
+  /* The attribution text to show wherever the values are used. */
+  string attribution = 5;
+}
+
+/* How a segment's values were obtained from its source. */
+enum Method {
+  METHOD_UNSPECIFIED = 0;
+
+  /* Copied as the source publishes them. */
+  METHOD_AS_PUBLISHED = 1;
+
+  /*
+    Converted without changing their meaning: percent to fraction, or monthly returns compounded
+    into annual ones.
+  */
+  METHOD_CONVERTED = 2;
+
+  /* Computed from other fructus series, such as a real return from a nominal one and a price index. */
+  METHOD_DERIVED = 3;
+
+  /*
+    Built from a different kind of data, such as bond returns computed from yields. The method
+    must be described in `Segment.method_notes`.
+  */
+  METHOD_RECONSTRUCTED = 4;
+
+  /*
+    A different asset's values standing in, such as an index before a fund that tracks it
+    existed.
+  */
+  METHOD_PROXY = 5;
+}
+
+/*
+  One stretch of a series' periods, all taken from one source by one method. A series spliced
+  from several sources has a segment for each. Together a series' segments cover its periods with
+  no overlap.
+*/
+message Segment {
+  /* The first period of the segment. */
+  Period start = 1;
+
+  /* The last period of the segment, inclusive. */
+  Period end = 2;
+
+  /* The `Source.id` the values came from. */
+  string source_id = 3;
+
+  /* Where in the source: a sheet and column, a table name or a file. */
+  string source_location = 4;
+
+  Method method = 5;
+
+  string method_notes = 6;
+
+  /* For `METHOD_DERIVED` and `METHOD_PROXY`: the ids of the fructus series used. */
+  repeated string input_series_ids = 7;
+}
+
+/* A recorded change to a series' values or description. */
+message Revision {
+  /* 1 for a series' first release, then counting up. */
+  int32 number = 1;
+
+  /* When the revision was made, as YYYY-MM-DD. */
+  string date = 2;
+
+  string summary = 3;
+
+  /* The first period whose values changed. Unset when no values changed. */
+  Period first_affected = 4;
+
+  /* The last period whose values changed. */
+  Period last_affected = 5;
+}

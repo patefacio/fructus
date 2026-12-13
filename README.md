@@ -5,8 +5,10 @@ Multiplatform library (jvm, iOS, wasm).
 
 *Fructus* is Latin for what an asset yields over time.
 
-**Status:** early. The data model is being designed; see
-[doc/design/prior-art.md](doc/design/prior-art.md) for the survey it starts from.
+**Status:** early. The data model is drafted in protobuf
+([core/src/commonMain/proto/fructus/v1/](core/src/commonMain/proto/fructus/v1/)); its reasons are
+in [doc/design/data-model.md](doc/design/data-model.md), and the survey it started from is in
+[doc/design/prior-art.md](doc/design/prior-art.md).
 
 ## Goals
 

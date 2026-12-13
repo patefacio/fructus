@@ -1,0 +1,220 @@
+/*
+  A series: its description (identity, contents, provenance) and its observations, and the catalog
+  that collects them.
+
+  On disk, a series is two files: its descriptor as proto3 JSON, and its observations as CSV with
+  one column for each component. See doc/design/data-model.md.
+
+  **Units.** Every return, yield and rate is a decimal fraction (0.07 is 7%), never a percent. A
+  return covers one period of the series: a monthly series holds monthly returns, not annualized
+  ones. A yield is annualized.
+*/
+
+syntax = "proto3";
+
+import "fructus/v1/period.proto";
+import "fructus/v1/provenance.proto";
+import "fructus/v1/taxonomy.proto";
+
+package fructus.v1;
+
+option java_package = "fructus.model";
+
+/*
+  One kind of value a series can carry. A series declares the components it has in
+  `SeriesDescriptor.components`, and a consumer reads its capabilities there. For example, a series
+  with only `COMPONENT_TOTAL_RETURN` cannot say how much of its return was taxable income; one that
+  also has `COMPONENT_INCOME_RETURN` can.
+
+  Over one period, total return is price return plus income return. The match is close, not exact,
+  when the source reinvests income within the period.
+*/
+enum Component {
+  COMPONENT_UNSPECIFIED = 0;
+
+  /* The change in value with all income reinvested. */
+  COMPONENT_TOTAL_RETURN = 1;
+
+  /* The change in price alone, with income left out. */
+  COMPONENT_PRICE_RETURN = 2;
+
+  /*
+    Income paid during the period, as a fraction of the value at its start: dividends, interest
+    and fund distributions together.
+  */
+  COMPONENT_INCOME_RETURN = 3;
+
+  /* The dividend share of income return. */
+  COMPONENT_DIVIDEND_RETURN = 4;
+
+  /* The interest share of income return. */
+  COMPONENT_INTEREST_RETURN = 5;
+
+  /* The share of income return that a fund paid out as capital gain distributions. */
+  COMPONENT_CAPITAL_GAIN_DISTRIBUTION_RETURN = 6;
+
+  /* The index level at the end of the period, in the series' currency or in index points. */
+  COMPONENT_LEVEL = 7;
+
+  /* The annualized yield at the end of the period. */
+  COMPONENT_YIELD = 8;
+
+  /* For a price index: the inflation rate over the period, measured as `measurement` says. */
+  COMPONENT_INFLATION = 9;
+}
+
+/* Whether values are in money of the day or adjusted for inflation. */
+enum Basis {
+  BASIS_UNSPECIFIED = 0;
+  BASIS_NOMINAL = 1;
+
+  /* Deflated by the price index series named in `deflator_series_id`. */
+  BASIS_REAL = 2;
+}
+
+/* What the values describe, and whether costs of owning it are taken out. */
+enum Vehicle {
+  VEHICLE_UNSPECIFIED = 0;
+
+  /* A published market index. No costs are taken out. */
+  VEHICLE_INDEX = 1;
+
+  /* A fund that can be bought. Returns are net of the fund's expenses. */
+  VEHICLE_FUND = 2;
+
+  /* A portfolio built for research, such as a Fama-French size portfolio. No costs are taken out. */
+  VEHICLE_RESEARCH_PORTFOLIO = 3;
+
+  /* A statistic that cannot be bought, such as a price index. */
+  VEHICLE_STATISTIC = 4;
+}
+
+/* The fund a `VEHICLE_FUND` series follows. */
+message Fund {
+  string name = 1;
+  string ticker = 2;
+
+  /* The first period with the fund's own values. Earlier values come from a proxy segment. */
+  Period inception = 3;
+
+  /* The fund's expense ratio as last checked, as a fraction (0.0004 is 0.04%). */
+  double expense_ratio = 4;
+}
+
+/* Everything about a series except its observations. */
+message SeriesDescriptor {
+  /*
+    Stable id, lowercase with hyphens, such as "us-large-cap-blend-tr". Never reused for a
+    different series.
+  */
+  string id = 1;
+
+  string title = 2;
+
+  /* Exactly what the series is, in a paragraph. */
+  string description = 3;
+
+  Subject subject = 4;
+
+  Frequency frequency = 5;
+
+  /*
+    The month a year ends in, for annual series on a fiscal year. 0 means December: a calendar
+    year.
+  */
+  int32 year_end_month = 6;
+
+  Basis basis = 7;
+
+  /* For `BASIS_REAL`: the id of the price index series the values were deflated by. */
+  string deflator_series_id = 8;
+
+  /* ISO 4217 currency code, such as "USD". Empty for a price index. */
+  string currency = 9;
+
+  /* The components the series carries, in the order of its CSV columns. */
+  repeated Component components = 10;
+
+  Measurement measurement = 11;
+
+  Vehicle vehicle = 12;
+
+  /* For `VEHICLE_FUND`. */
+  Fund fund = 13;
+
+  /* The first period with an observation. */
+  Period first = 14;
+
+  /* The last period with an observation. */
+  Period last = 15;
+
+  /* Where each stretch of periods came from. */
+  repeated Segment segments = 16;
+
+  /* Every revision, oldest first. The last one is the series' current revision. */
+  repeated Revision revisions = 17;
+
+  /* Free-form labels for finding the series, such as "simba" or "bengen". */
+  repeated string tags = 18;
+
+  string notes = 19;
+}
+
+/* Status of one observation. */
+enum ObservationStatus {
+  /* As the source reports it. */
+  OBSERVATION_STATUS_REPORTED = 0;
+
+  /* Estimated, by the source or by us. */
+  OBSERVATION_STATUS_ESTIMATED = 1;
+
+  /* Reported, but the source may still revise it. */
+  OBSERVATION_STATUS_PROVISIONAL = 2;
+
+  /*
+    Covers only part of the period, such as a fund's first year or the year in progress. The
+    value is not comparable with full periods.
+  */
+  OBSERVATION_STATUS_PARTIAL_PERIOD = 3;
+
+  /* No value exists for this period. Every component is unset. */
+  OBSERVATION_STATUS_MISSING = 4;
+}
+
+/*
+  One period's values. A component the series does not declare is always unset; a declared one is
+  unset only when the observation is `OBSERVATION_STATUS_MISSING`.
+*/
+message Observation {
+  Period period = 1;
+
+  optional double total_return = 2;
+  optional double price_return = 3;
+  optional double income_return = 4;
+  optional double dividend_return = 5;
+  optional double interest_return = 6;
+  optional double capital_gain_distribution_return = 7;
+  optional double level = 8;
+  optional double yield = 9;
+  optional double inflation = 10;
+
+  ObservationStatus status = 11;
+
+  string note = 12;
+}
+
+/* A series with its observations, oldest first. */
+message Series {
+  SeriesDescriptor descriptor = 1;
+  repeated Observation observations = 2;
+}
+
+/* A released set of series and the sources behind them. */
+message Catalog {
+  /* Semantic version of the data release, such as "0.1.0". */
+  string version = 1;
+
+  repeated Source sources = 2;
+
+  repeated SeriesDescriptor series = 3;
+}
