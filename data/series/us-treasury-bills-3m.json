@@ -1,0 +1,49 @@
+{
+  "id": "us-treasury-bills-3m",
+  "title": "US Treasury bills, 3-month",
+  "description": "Return of rolling 3-month Treasury bills: each month earns a twelfth of that month's average secondary-market rate (discount basis), compounded to calendar years. All income. No costs.",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "cash": {
+        "instrument": "CASH_INSTRUMENT_TREASURY_BILL"
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_RESEARCH_PORTFOLIO",
+  "first": {
+    "year": 1934
+  },
+  "last": {
+    "year": 2025
+  },
+  "components": [
+    "COMPONENT_TOTAL_RETURN",
+    "COMPONENT_INCOME_RETURN",
+    "COMPONENT_YIELD"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1934
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "fed-h15",
+      "sourceLocation": "FRED TB3MS",
+      "method": "METHOD_RECONSTRUCTED",
+      "methodNotes": "Monthly average rate / 12, compounded to calendar years."
+    }
+  ],
+  "tags": [
+    "open",
+    "reconstructed"
+  ]
+}

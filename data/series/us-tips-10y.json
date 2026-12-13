@@ -1,0 +1,53 @@
+{
+  "id": "us-tips-10y",
+  "title": "US Treasury inflation-protected (TIPS), 10-year constant maturity, real return",
+  "description": "Total return of a constant-maturity US Treasury rebuilt from H.15 yields. Income return is the sum of the twelve monthly coupons; yield is December's average. No costs.",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "fixedIncome": {
+        "issuer": "ISSUER_GOVERNMENT",
+        "maturity": "MATURITY_BUCKET_INTERMEDIATE",
+        "constantMaturityYears": 10.0,
+        "inflationLinked": true
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_REAL",
+  "deflatorSeriesId": "us-cpi-u",
+  "currency": "USD",
+  "vehicle": "VEHICLE_RESEARCH_PORTFOLIO",
+  "first": {
+    "year": 2004
+  },
+  "last": {
+    "year": 2025
+  },
+  "notes": "A real return: the inflation accrual on the principal is not included. Add the year's CPI-U inflation for an approximate nominal return.",
+  "components": [
+    "COMPONENT_TOTAL_RETURN",
+    "COMPONENT_YIELD"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 2004
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "fed-h15",
+      "sourceLocation": "FRED DFII10 (monthly average of daily)",
+      "method": "METHOD_RECONSTRUCTED",
+      "methodNotes": "Par bond of 10 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years."
+    }
+  ],
+  "tags": [
+    "open",
+    "reconstructed"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "fed-h15",
+  "title": "Federal Reserve Board, H.15 Selected Interest Rates",
+  "url": "https://www.federalreserve.gov/releases/h15/",
+  "citation": "Board of Governors of the Federal Reserve System, H.15 Selected Interest Rates, retrieved via FRED (Federal Reserve Bank of St. Louis).",
+  "terms": {
+    "license": "public-domain",
+    "termsUrl": "https://www.federalreserve.gov/disclaimer.htm",
+    "summary": "Information on the Board's website is in the public domain and may be copied and distributed without permission; cite the Board.",
+    "redistribution": "REDISTRIBUTION_PERMITTED_WITH_ATTRIBUTION",
+    "attribution": "Source: Board of Governors of the Federal Reserve System."
+  },
+  "authors": [
+    "Board of Governors of the Federal Reserve System"
+  ]
+}

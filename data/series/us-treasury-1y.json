@@ -1,0 +1,51 @@
+{
+  "id": "us-treasury-1y",
+  "title": "US Treasury, 1-year constant maturity",
+  "description": "Total return of a constant-maturity US Treasury rebuilt from H.15 yields. Income return is the sum of the twelve monthly coupons; yield is December's average. No costs.",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "fixedIncome": {
+        "issuer": "ISSUER_GOVERNMENT",
+        "maturity": "MATURITY_BUCKET_SHORT",
+        "constantMaturityYears": 1.0
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_RESEARCH_PORTFOLIO",
+  "first": {
+    "year": 1954
+  },
+  "last": {
+    "year": 2025
+  },
+  "components": [
+    "COMPONENT_TOTAL_RETURN",
+    "COMPONENT_INCOME_RETURN",
+    "COMPONENT_YIELD"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1954
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "fed-h15",
+      "sourceLocation": "FRED GS1",
+      "method": "METHOD_RECONSTRUCTED",
+      "methodNotes": "Par bond of 1 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years."
+    }
+  ],
+  "tags": [
+    "open",
+    "reconstructed"
+  ]
+}

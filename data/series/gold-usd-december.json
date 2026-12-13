@@ -1,0 +1,46 @@
+{
+  "id": "gold-usd-december",
+  "title": "Gold, US dollars per troy ounce, December to December",
+  "description": "Change in the December average gold price, from 1961, comparable with year-end returns of other assets. Gold pays no income, so total return is the price change. Before 1971 the price was largely fixed by law. No storage or fund costs.",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_GLOBAL"
+      },
+      "commodity": {
+        "kind": "COMMODITY_KIND_GOLD"
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_STATISTIC",
+  "first": {
+    "year": 1961
+  },
+  "last": {
+    "year": 2025
+  },
+  "components": [
+    "COMPONENT_TOTAL_RETURN",
+    "COMPONENT_LEVEL"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1961
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "datahub-gold-prices",
+      "sourceLocation": "data/monthly.csv, December",
+      "method": "METHOD_DERIVED",
+      "methodNotes": "December average price / previous December's - 1."
+    }
+  ],
+  "tags": [
+    "open"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "bls-cpi",
+  "title": "US Bureau of Labor Statistics, Consumer Price Index for All Urban Consumers (CPI-U), not seasonally adjusted",
+  "url": "https://www.bls.gov/cpi/",
+  "citation": "US Bureau of Labor Statistics, CPI-U, U.S. city average, all items, 1982-84=100 (CUUR0000SA0), retrieved via FRED (CPIAUCNS).",
+  "terms": {
+    "license": "public-domain",
+    "termsUrl": "https://www.bls.gov/opub/copyright-information.htm",
+    "summary": "A work of the US government, in the public domain; BLS asks to be credited.",
+    "redistribution": "REDISTRIBUTION_PERMITTED_WITH_ATTRIBUTION",
+    "attribution": "Source: US Bureau of Labor Statistics."
+  },
+  "authors": [
+    "US Bureau of Labor Statistics"
+  ]
+}

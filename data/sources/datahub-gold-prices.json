@@ -1,0 +1,16 @@
+{
+  "id": "datahub-gold-prices",
+  "title": "DataHub core/gold-prices: annual average gold price, USD per troy ounce",
+  "url": "https://datahub.io/core/gold-prices",
+  "citation": "DataHub core/gold-prices, compiled from Timothy Green's historical gold price table (to 1959) and the World Bank Pink Sheet (from 1960).",
+  "terms": {
+    "license": "ODC-PDDL-1.0",
+    "termsUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
+    "summary": "Public domain dedication.",
+    "redistribution": "REDISTRIBUTION_PERMITTED",
+    "attribution": "Gold prices: DataHub core/gold-prices (Timothy Green; World Bank)."
+  },
+  "authors": [
+    "DataHub (Datopian)"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "gold-usd",
+  "title": "Gold, US dollars per troy ounce, annual average",
+  "description": "Change in the annual average gold price, from 1833. Use gold-usd-december where year-end returns are wanted. Gold pays no income, so total return is the price change. Before 1971 the price was largely fixed by law. No storage or fund costs.",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_GLOBAL"
+      },
+      "commodity": {
+        "kind": "COMMODITY_KIND_GOLD"
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "measurement": "MEASUREMENT_AVERAGE_TO_AVERAGE",
+  "vehicle": "VEHICLE_STATISTIC",
+  "first": {
+    "year": 1834
+  },
+  "last": {
+    "year": 2025
+  },
+  "components": [
+    "COMPONENT_TOTAL_RETURN",
+    "COMPONENT_LEVEL"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1834
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "datahub-gold-prices",
+      "sourceLocation": "data/annual.csv",
+      "method": "METHOD_DERIVED",
+      "methodNotes": "Annual average price / previous year's - 1."
+    }
+  ],
+  "tags": [
+    "open"
+  ]
+}

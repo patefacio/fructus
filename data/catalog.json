@@ -1,0 +1,41 @@
+{
+  "version": "0.1.0",
+  "series": [
+    {
+      "id": "gold-usd",
+      "title": "Gold, US dollars per troy ounce, annual average"
+    },
+    {
+      "id": "gold-usd-december",
+      "title": "Gold, US dollars per troy ounce, December to December"
+    },
+    {
+      "id": "us-cpi-u",
+      "title": "US inflation, CPI-U, December to December"
+    },
+    {
+      "id": "us-tips-10y",
+      "title": "US Treasury inflation-protected (TIPS), 10-year constant maturity, real return"
+    },
+    {
+      "id": "us-treasury-10y",
+      "title": "US Treasury, 10-year constant maturity"
+    },
+    {
+      "id": "us-treasury-1y",
+      "title": "US Treasury, 1-year constant maturity"
+    },
+    {
+      "id": "us-treasury-5y",
+      "title": "US Treasury, 5-year constant maturity"
+    },
+    {
+      "id": "us-treasury-bills-3m",
+      "title": "US Treasury bills, 3-month"
+    },
+    {
+      "id": "us-treasury-long",
+      "title": "US Treasury, long term (20-year, and 30-year while the 20-year was not published)"
+    }
+  ]
+}

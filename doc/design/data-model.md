@@ -57,6 +57,11 @@ data/
   series/<series-id>.csv          period, one column per declared component, status, note
 ```
 
+The repository's `data/` holds only series whose every source permits redistribution. The same
+layout under `~/.fructus/data/` holds the rest, built on the user's machine by each source's recipe
+(`sources/`), so a restricted source never needs deleting from the repository if its owner says
+no; if the owner says yes, its terms change and its series move into `data/`.
+
 Descriptors are proto3 JSON, so they are typed by the schema and still diff cleanly in git. The
 observations are CSV, so that anyone in Python, R or a spreadsheet can open them without fructus.
 A Frictionless `datapackage.json` can be generated from the descriptors for tools that read that

@@ -1,0 +1,46 @@
+{
+  "id": "us-cpi-u",
+  "title": "US inflation, CPI-U, December to December",
+  "description": "Change in the CPI-U (U.S. city average, all items, not seasonally adjusted) from one December to the next. Level is December's index (1982-84 = 100).",
+  "subject": {
+    "priceIndex": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "scope": "PRICE_INDEX_SCOPE_CONSUMER",
+      "name": "CPI-U"
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_STATISTIC",
+  "first": {
+    "year": 1914
+  },
+  "last": {
+    "year": 2025
+  },
+  "components": [
+    "COMPONENT_INFLATION",
+    "COMPONENT_LEVEL"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1914
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "bls-cpi",
+      "sourceLocation": "FRED CPIAUCNS, December values",
+      "method": "METHOD_DERIVED",
+      "methodNotes": "December index / previous December index - 1."
+    }
+  ],
+  "tags": [
+    "open"
+  ]
+}
