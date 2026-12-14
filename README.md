@@ -28,18 +28,29 @@ in [doc/design/data-model.md](doc/design/data-model.md), and the survey it start
 | `us-tips-10y` | 2004– | H.15 10-year TIPS real yields (a real return) |
 | `us-cpi-u` | 1914– | BLS CPI-U, December to December |
 | `gold-usd` / `gold-usd-december` | 1834– / 1961– | DataHub gold prices (public domain) |
+| `damodaran-sp500`, `-us-small-cap`, `-us-treasury-bills`, `-us-treasury-10y`, `-us-corporate-baa`, `-us-real-estate`, `-gold` | 1928– | [Aswath Damodaran's annual returns table](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html) (NYU Stern), used with his permission |
 
 Each series is a descriptor (`data/series/<id>.json`, proto3 JSON) and its observations
 (`data/series/<id>.csv`); its sources and their terms are in `data/sources/`.
 
 **Only data whose source permits redistribution is published here.** Every other source is a
 *recipe*: the code to fetch it from its owner and read it is public, and the build writes its
-series to `~/.fructus/data/` on your own machine, never to this repository. Damodaran's annual
-returns table is the first such recipe.
+series to `~/.fructus/data/` on your own machine, never to this repository:
 
-The yields are monthly averages, which smooth the largest moves: in 2022 the rebuilt 10-year
-Treasury returned −14.9% where year-end yields give about −17.8%. Rebuilding from month-end daily
-yields is planned.
+| Local series | Years | Built from |
+|---|---|---|
+| `french-us-market`, `-us-micro-cap`, `-us-small-cap`, `-us-mid-cap`, `-us-large-cap`, `-us-value`, `-us-growth` | 1927– | [Kenneth French's data library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) (CRSP), value weighted |
+| `french-developed-ex-us-market` / `french-emerging-market` | 1991– / 1990– | the same library (Bloomberg), in US dollars |
+| `shiller-us-stocks`, `shiller-us-treasury-10y`, `shiller-us-cpi` | 1872– | [Robert Shiller's monthly data](https://shillerdata.com/) |
+
+Permission has been asked for both; a source that grants it moves to the table above.
+Damodaran's table did on 2026-12-13. He updates it each January 1, so rebuild with `--refresh`
+each January.
+
+The Treasuries run from month-end daily yields from 1963 and from monthly averages before, when
+nothing else exists. Averages smooth the largest moves: in 2022 the rebuilt 10-year returns −16.4%
+from month-end yields and would return −14.9% from averages. Damodaran's figure, −17.8%, reprices a
+10-year bond once a year from year-end yields.
 
 ## Build
 
@@ -50,7 +61,8 @@ yields is planned.
 ```
 
 Downloads are cached in `~/.fructus/cache/` (or `$FRUCTUS_HOME`), so a rebuild works offline. The
-tests that compare the open series with Damodaran's run only where both catalogs have been built.
+cross-checks between sources read each series from `data/` or `~/.fructus/data/`, and skip a
+check whose series is not built on this machine.
 
 ## License
 

@@ -13,6 +13,8 @@ dependencies {
     implementation(project(":core"))
     implementation("com.squareup.wire:wire-moshi-adapter:6.2.0")
     implementation("com.squareup.moshi:moshi:1.15.2")
+    // Reads Shiller's .xls workbook (the HSSF format is in poi itself).
+    implementation("org.apache.poi:poi:5.4.1")
     testImplementation(kotlin("test"))
 }
 

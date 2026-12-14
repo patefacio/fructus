@@ -29,8 +29,9 @@ import fructus.model.Vehicle
 import fructus.observation
 
 /**
- * Damodaran's annual returns table (NYU Stern, `histretSP`), read from its HTML page. Its terms
- * are not settled, so these series are built only under `~/.fructus/data` (see [Sources.damodaran]).
+ * Damodaran's annual returns table (NYU Stern, `histretSP`), read from its HTML page. Published in
+ * the repository with his permission, his name and a link on every series (see [Sources.damodaran]).
+ * He updates the table on January 1: rebuild with `--refresh` each January.
  */
 class DamodaranRecipe : Recipe {
     override val source = Sources.damodaran
@@ -69,7 +70,7 @@ class DamodaranRecipe : Recipe {
             series(
                 SeriesDescriptor(
                     id = column.id, title = column.title,
-                    description = "Annual total return as published in Damodaran's historical returns table.",
+                    description = "Annual total return as published in Aswath Damodaran's historical returns table (NYU Stern), used with his permission: ${source.url}",
                     subject = column.subject,
                     frequency = Frequency.FREQUENCY_ANNUAL,
                     basis = Basis.BASIS_NOMINAL,
@@ -82,7 +83,7 @@ class DamodaranRecipe : Recipe {
                         source_id = source.id, source_location = "histretSP, column \"${column.header}\"",
                         method = Method.METHOD_CONVERTED, method_notes = "Percent to decimal fraction.",
                     )),
-                    tags = listOf("restricted"),
+                    tags = listOf("permitted"),
                     notes = column.notes,
                 ),
                 observations,

@@ -26,7 +26,7 @@ class SourcesTest {
     @Test
     fun `a series from a source with unknown terms never goes to the repository`() {
         val open = seriesFrom("open", Sources.fedH15.id)
-        val restricted = seriesFrom("restricted", Sources.damodaran.id)
+        val restricted = seriesFrom("restricted", Sources.french.id)
         val (public, local) = CatalogWriter.partition(listOf(open, restricted), Sources.all)
         assertEquals(listOf("open"), public.map { it.descriptor!!.id })
         assertEquals(listOf("restricted"), local.map { it.descriptor!!.id })
@@ -35,7 +35,7 @@ class SourcesTest {
     @Test
     fun `a series with one restricted segment stays local`() {
         val mixed = seriesFrom("mixed", Sources.fedH15.id).let { s ->
-            s.copy(descriptor = s.descriptor!!.copy(segments = s.descriptor!!.segments + Segment(source_id = Sources.damodaran.id)))
+            s.copy(descriptor = s.descriptor!!.copy(segments = s.descriptor!!.segments + Segment(source_id = Sources.shiller.id)))
         }
         assertTrue(CatalogWriter.partition(listOf(mixed), Sources.all).first.isEmpty())
     }
@@ -51,7 +51,7 @@ class SourcesTest {
         CatalogWriter.write(dir, "0.0.1", listOf(seriesFrom("open", Sources.fedH15.id)), Sources.all)
         assertTrue(dir.resolve("catalog.json").exists())
         assertTrue(dir.resolve("sources/fed-h15.json").exists())
-        assertFalse(dir.resolve("sources/damodaran-histret.json").exists())
+        assertFalse(dir.resolve("sources/french-data-library.json").exists())
         assertEquals("period,total_return,status,note\n2000,0.01,,\n", dir.resolve("series/open.csv").readText())
         val descriptor = CatalogWriter.fromJson(SeriesDescriptor::class.java, dir.resolve("series/open.json").readText())
         assertEquals("open", descriptor.id)
@@ -65,6 +65,40 @@ class SourcesTest {
         val monthly = Fred.monthly(Fred.parse(csv))
         assertEquals(listOf(3.0, 3.5), monthly.map { it.value })
         assertEquals(listOf(1, 2), monthly.map { it.month })
+    }
+
+    @Test
+    fun `a source with written permission is publishable`() {
+        val granted = seriesFrom("granted", Sources.damodaran.id)
+        assertEquals(listOf("granted"), CatalogWriter.partition(listOf(granted), Sources.all).first.map { it.descriptor!!.id })
+    }
+
+    @Test
+    fun `month-end values are each month's last published day`() {
+        val csv = "observation_date,X\n2003-01-02,2.0\n2003-01-31,4.0\n2003-02-03,3.0\n2003-02-27,3.5\n2003-02-28,\n"
+        assertEquals(listOf(4.0, 3.5), Fred.monthEnd(Fred.parse(csv)).map { it.value })
+    }
+
+    @Test
+    fun `a French library CSV splits into titled sections`() {
+        val csv = """
+            |This file was created using the 202610 CRSP database.
+            |
+            |,Mkt-RF,SMB,HML,RF
+            |192607,   2.89,  -2.42,  -2.75,   0.22
+            |
+            | Annual Factors: January-December
+            |,Mkt-RF,SMB,HML,RF
+            |  1927,  29.44,  -3.05,  -3.36,   3.12
+            |  1928,  35.56,   3.73,  -5.26,   3.56
+            |
+            |Copyright 2026 Eugene F. Fama and Kenneth R. French
+        """.trimMargin()
+        val sections = FrenchRecipe().parse(csv)
+        assertEquals(2, sections.size)
+        val annual = sections.single { it.title == "Annual Factors: January-December" }
+        assertEquals(mapOf(1927 to "29.44", 1928 to "35.56"), annual.column("Mkt-RF"))
+        assertEquals(mapOf(1927 to "3.12", 1928 to "3.56"), annual.column("RF"))
     }
 
     @Test

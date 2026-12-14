@@ -5,7 +5,7 @@ import java.nio.file.Path
 /** The catalog version written by this build. */
 const val CATALOG_VERSION = "0.1.0"
 
-val recipes: List<Recipe> = listOf(TreasuryRecipe(), CpiRecipe(), GoldRecipe(), DamodaranRecipe())
+val recipes: List<Recipe> = listOf(TreasuryRecipe(), CpiRecipe(), GoldRecipe(), DamodaranRecipe(), FrenchRecipe(), ShillerRecipe())
 
 /**
  * `build [--refresh] [--data <dir>] [--home <dir>]`

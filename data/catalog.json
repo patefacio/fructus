@@ -2,6 +2,34 @@
   "version": "0.1.0",
   "series": [
     {
+      "id": "damodaran-gold",
+      "title": "Gold (Damodaran)"
+    },
+    {
+      "id": "damodaran-sp500",
+      "title": "S&P 500, total return (Damodaran)"
+    },
+    {
+      "id": "damodaran-us-corporate-baa",
+      "title": "US corporate bonds, Baa (Damodaran)"
+    },
+    {
+      "id": "damodaran-us-real-estate",
+      "title": "US real estate, house prices (Damodaran)"
+    },
+    {
+      "id": "damodaran-us-small-cap",
+      "title": "US small cap, bottom size decile (Damodaran)"
+    },
+    {
+      "id": "damodaran-us-treasury-10y",
+      "title": "US Treasury bond, 10-year (Damodaran)"
+    },
+    {
+      "id": "damodaran-us-treasury-bills",
+      "title": "US Treasury bills, 3-month (Damodaran)"
+    },
+    {
       "id": "gold-usd",
       "title": "Gold, US dollars per troy ounce, annual average"
     },

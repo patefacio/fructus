@@ -1,0 +1,48 @@
+{
+  "id": "damodaran-us-corporate-baa",
+  "title": "US corporate bonds, Baa (Damodaran)",
+  "description": "Annual total return as published in Aswath Damodaran's historical returns table (NYU Stern), used with his permission: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "fixedIncome": {
+        "issuer": "ISSUER_CORPORATE",
+        "maturity": "MATURITY_BUCKET_LONG",
+        "credit": "CREDIT_QUALITY_INVESTMENT_GRADE"
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_INDEX",
+  "first": {
+    "year": 1928
+  },
+  "last": {
+    "year": 2025
+  },
+  "components": [
+    "COMPONENT_TOTAL_RETURN"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1928
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "damodaran-histret",
+      "sourceLocation": "histretSP, column \"Baa Corporate Bond\"",
+      "method": "METHOD_CONVERTED",
+      "methodNotes": "Percent to decimal fraction."
+    }
+  ],
+  "tags": [
+    "permitted"
+  ]
+}

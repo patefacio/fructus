@@ -52,9 +52,9 @@ object Sources {
     )
 
     /**
-     * No license is stated. The author's usage page says "there are no strings attached"; the
-     * inputs are vendor data. Permission was asked on 2026-12-13. Until it is given, the series
-     * are built only under `~/.fructus/data`.
+     * No license is stated on the page. The author gave written permission on 2026-12-13 for what
+     * was asked: the annual table, yearly returns only, with his name and a link to his page on
+     * every series, refreshed from his page each January (he updates it on January 1).
      */
     val damodaran = Source(
         id = "damodaran-histret",
@@ -64,13 +64,51 @@ object Sources {
         citation = "Damodaran, A., Historical Returns on Stocks, Bonds and Bills, NYU Stern School of Business, updated each January.",
         terms = Terms(
             terms_url = "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datahistory.html",
-            summary = "No license stated. The author's usage page: \"there are no strings attached\". Built from vendor data (\"Multiple data services\"). Permission requested 2026-12-13.",
-            redistribution = Redistribution.REDISTRIBUTION_UNKNOWN,
-            attribution = "Data: Aswath Damodaran, NYU Stern.",
+            summary = "Used with the author's written permission (email, 2026-12-13): the annual table, yearly returns only, with his name and a link to his page on every series, refreshed each January. No license is stated on the page; its inputs include vendor data (\"Multiple data services\").",
+            redistribution = Redistribution.REDISTRIBUTION_PERMITTED_WITH_ATTRIBUTION,
+            attribution = "Data: Aswath Damodaran, NYU Stern, used with permission: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
         ),
     )
 
-    val all = listOf(fedH15, blsCpi, datahubGold, damodaran)
+    /**
+     * No license is stated. The files carry "Copyright Eugene F. Fama and Kenneth R. French" and
+     * are built from CRSP (US) and Bloomberg (international) data. Permission was asked on
+     * 2026-12-14. Until it is given, the series are built only under `~/.fructus/data`.
+     */
+    val french = Source(
+        id = "french-data-library",
+        title = "Kenneth R. French, Data Library (Fama/French factors and portfolios)",
+        authors = listOf("Eugene F. Fama", "Kenneth R. French"),
+        url = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html",
+        citation = "Kenneth R. French Data Library, Tuck School of Business at Dartmouth; US files built from the CRSP database, international files from Bloomberg.",
+        terms = Terms(
+            terms_url = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html",
+            summary = "No license stated; each file says \"Copyright Eugene F. Fama and Kenneth R. French\" and is built from vendor data (CRSP, Bloomberg). Permission requested 2026-12-14.",
+            redistribution = Redistribution.REDISTRIBUTION_UNKNOWN,
+            attribution = "Data: Kenneth R. French Data Library (Fama and French), Tuck School of Business at Dartmouth.",
+        ),
+    )
+
+    /**
+     * No license is stated. Part of the file is S&P index data, which is not the author's to
+     * license. Permission was asked on 2026-12-14. Until it is given, the series are built only
+     * under `~/.fructus/data`.
+     */
+    val shiller = Source(
+        id = "shiller-ie-data",
+        title = "Robert J. Shiller, Stock Market Data Used in \"Irrational Exuberance\" (ie_data.xls)",
+        authors = listOf("Robert J. Shiller"),
+        url = "https://shillerdata.com/",
+        citation = "Shiller, R. J., Irrational Exuberance, Princeton University Press, 2000, 2005, 2015; monthly data updated at shillerdata.com.",
+        terms = Terms(
+            terms_url = "https://shillerdata.com/",
+            summary = "No license stated. Built partly from S&P index data (S&P Dow Jones Indices). Permission requested 2026-12-14.",
+            redistribution = Redistribution.REDISTRIBUTION_UNKNOWN,
+            attribution = "Data: Robert J. Shiller, shillerdata.com.",
+        ),
+    )
+
+    val all = listOf(fedH15, blsCpi, datahubGold, damodaran, french, shiller)
 }
 
 /** True when a source's terms let its values be published in the repository. */

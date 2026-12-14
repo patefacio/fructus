@@ -1,0 +1,47 @@
+{
+  "id": "damodaran-us-real-estate",
+  "title": "US real estate, house prices (Damodaran)",
+  "description": "Annual total return as published in Aswath Damodaran's historical returns table (NYU Stern), used with his permission: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "realEstate": {
+        "kind": "REAL_ESTATE_KIND_RESIDENTIAL"
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_INDEX",
+  "first": {
+    "year": 1928
+  },
+  "last": {
+    "year": 2025
+  },
+  "notes": "House prices, not REITs: a loose stand-in for listed real estate.",
+  "components": [
+    "COMPONENT_TOTAL_RETURN"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1928
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "damodaran-histret",
+      "sourceLocation": "histretSP, column \"Real Estate\"",
+      "method": "METHOD_CONVERTED",
+      "methodNotes": "Percent to decimal fraction."
+    }
+  ],
+  "tags": [
+    "permitted"
+  ]
+}

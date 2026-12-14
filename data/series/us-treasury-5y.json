@@ -1,7 +1,7 @@
 {
   "id": "us-treasury-5y",
   "title": "US Treasury, 5-year constant maturity",
-  "description": "Total return of a constant-maturity US Treasury rebuilt from H.15 yields. Income return is the sum of the twelve monthly coupons; yield is December's average. No costs.",
+  "description": "Total return of a constant-maturity US Treasury rebuilt from H.15 yields: month-end yields from 1963, monthly averages before. Income return is the sum of the twelve monthly coupons; yield is the year's last (year-end from 1963, December's average before). No costs.",
   "subject": {
     "assetClass": {
       "geography": {
@@ -36,12 +36,24 @@
         "year": 1954
       },
       "end": {
+        "year": 1962
+      },
+      "sourceId": "fed-h15",
+      "sourceLocation": "FRED GS5 (monthly average)",
+      "method": "METHOD_RECONSTRUCTED",
+      "methodNotes": "Par bond of 5 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years. Averages smooth large moves."
+    },
+    {
+      "start": {
+        "year": 1963
+      },
+      "end": {
         "year": 2025
       },
       "sourceId": "fed-h15",
-      "sourceLocation": "FRED GS5",
+      "sourceLocation": "FRED DGS5 (daily, last day of each month)",
       "method": "METHOD_RECONSTRUCTED",
-      "methodNotes": "Par bond of 5 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years."
+      "methodNotes": "Par bond of 5 years bought at each month-end yield, priced at the next month-end's, semiannual coupons; months compounded to calendar years."
     }
   ],
   "tags": [

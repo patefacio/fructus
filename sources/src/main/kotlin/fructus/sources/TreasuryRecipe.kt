@@ -28,9 +28,10 @@ import fructus.observation
  * US Treasury returns rebuilt from the Board's constant-maturity yields (H.15), and bill returns
  * from the 3-month bill rate. All public domain.
  *
- * The yields are monthly averages, so each month's return is measured from one month's average
- * yield to the next: the usual approximation when month-end yields are not available this far
- * back. Annual figures compound the twelve months of a calendar year.
+ * From 1963 each month's return runs from one month-end yield to the next, read from the Board's
+ * daily series. Before that only monthly averages exist, so 1954 to 1962 run from one month's
+ * average yield to the next; averages smooth the largest moves (2022's 10-year reads -14.9% from
+ * averages, -16.4% from month-end yields). Annual figures compound the twelve months of a year.
  */
 class TreasuryRecipe : Recipe {
     override val source = Sources.fedH15
@@ -38,31 +39,43 @@ class TreasuryRecipe : Recipe {
     private val us = Geography(region = Region.REGION_COUNTRY, country = "US")
 
     override fun build(cache: Cache): List<Series> {
-        fun yields(id: String) = Fred.monthly(Fred.parse(cache.fetch(source.id, "$id.csv", Fred.url(id)).text()))
-            .map { it.copy(value = it.value / 100.0) }
+        fun fetch(id: String) = Fred.parse(cache.fetch(source.id, "$id.csv", Fred.url(id)).text())
+        fun yields(id: String) = Fred.monthly(fetch(id)).map { it.copy(value = it.value / 100.0) }
+        fun monthEnd(id: String) = Fred.monthEnd(fetch(id)).map { it.copy(value = it.value / 100.0) }
 
         val gs1 = yields("GS1")
         val gs5 = yields("GS5")
         val gs10 = yields("GS10")
         val gs20 = yields("GS20")
-        val gs30 = yields("GS30")
-        val tips = yields("DFII10")
+        val dgs1 = monthEnd("DGS1")
+        val dgs5 = monthEnd("DGS5")
+        val dgs10 = monthEnd("DGS10")
+        val dgs20 = monthEnd("DGS20")
+        val dgs30 = monthEnd("DGS30")
+        val tips = monthEnd("DFII10")
         val bills = yields("TB3MS")
+        val lastAverage = 1962
+        fun averages(y: List<MonthValue>, id: String, m: Double) = Piece(y, id, m, lastYear = lastAverage)
+        fun ends(y: List<MonthValue>, id: String, m: Double, first: Int = lastAverage + 1, last: Int = Int.MAX_VALUE) =
+            Piece(y, id, m, firstYear = first, lastYear = last, monthEnd = true)
 
         return listOf(
-            constantMaturity("us-treasury-1y", "US Treasury, 1-year constant maturity", 1.0, MaturityBucket.MATURITY_BUCKET_SHORT, listOf(Piece(gs1, "GS1", 1.0))),
-            constantMaturity("us-treasury-5y", "US Treasury, 5-year constant maturity", 5.0, MaturityBucket.MATURITY_BUCKET_INTERMEDIATE, listOf(Piece(gs5, "GS5", 5.0))),
-            constantMaturity("us-treasury-10y", "US Treasury, 10-year constant maturity", 10.0, MaturityBucket.MATURITY_BUCKET_INTERMEDIATE, listOf(Piece(gs10, "GS10", 10.0))),
+            constantMaturity("us-treasury-1y", "US Treasury, 1-year constant maturity", 1.0, MaturityBucket.MATURITY_BUCKET_SHORT, listOf(averages(gs1, "GS1", 1.0), ends(dgs1, "DGS1", 1.0))),
+            constantMaturity("us-treasury-5y", "US Treasury, 5-year constant maturity", 5.0, MaturityBucket.MATURITY_BUCKET_INTERMEDIATE, listOf(averages(gs5, "GS5", 5.0), ends(dgs5, "DGS5", 5.0))),
+            constantMaturity("us-treasury-10y", "US Treasury, 10-year constant maturity", 10.0, MaturityBucket.MATURITY_BUCKET_INTERMEDIATE, listOf(averages(gs10, "GS10", 10.0), ends(dgs10, "DGS10", 10.0))),
             constantMaturity(
                 "us-treasury-long", "US Treasury, long term (20-year, and 30-year while the 20-year was not published)", 0.0, MaturityBucket.MATURITY_BUCKET_LONG,
-                listOf(Piece(gs20, "GS20", 20.0, lastYear = 1986), Piece(gs30, "GS30", 30.0, firstYear = 1987, lastYear = 1993), Piece(gs20, "GS20", 20.0, firstYear = 1994)),
+                listOf(averages(gs20, "GS20", 20.0), ends(dgs20, "DGS20", 20.0, last = 1986), ends(dgs30, "DGS30", 30.0, first = 1987, last = 1993), ends(dgs20, "DGS20", 20.0, first = 1994)),
             ),
-            constantMaturity("us-tips-10y", "US Treasury inflation-protected (TIPS), 10-year constant maturity, real return", 10.0, MaturityBucket.MATURITY_BUCKET_INTERMEDIATE, listOf(Piece(tips, "DFII10 (monthly average of daily)", 10.0)), inflationLinked = true),
+            constantMaturity("us-tips-10y", "US Treasury inflation-protected (TIPS), 10-year constant maturity, real return", 10.0, MaturityBucket.MATURITY_BUCKET_INTERMEDIATE, listOf(ends(tips, "DFII10", 10.0, first = 0)), inflationLinked = true),
             bills(bills),
         )
     }
 
-    private class Piece(val yields: List<MonthValue>, val fredId: String, val maturity: Double, val firstYear: Int = Int.MIN_VALUE, val lastYear: Int = Int.MAX_VALUE)
+    private class Piece(
+        val yields: List<MonthValue>, val fredId: String, val maturity: Double,
+        val firstYear: Int = Int.MIN_VALUE, val lastYear: Int = Int.MAX_VALUE, val monthEnd: Boolean = false,
+    )
 
     /** One month's total return and coupon income for each month that has the month before it. */
     private fun monthly(yields: List<MonthValue>, maturity: Double): List<Pair<MonthValue, MonthValue>> {
@@ -99,15 +112,18 @@ class TreasuryRecipe : Recipe {
             Segment(
                 start = year(years.first()), end = year(years.last()),
                 source_id = source.id,
-                source_location = "FRED ${piece.fredId}",
+                source_location = if (piece.monthEnd) "FRED ${piece.fredId} (daily, last day of each month)" else "FRED ${piece.fredId} (monthly average)",
                 method = Method.METHOD_RECONSTRUCTED,
-                method_notes = "Par bond of ${piece.maturity.toInt()} years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years.",
+                method_notes = if (piece.monthEnd)
+                    "Par bond of ${piece.maturity.toInt()} years bought at each month-end yield, priced at the next month-end's, semiannual coupons; months compounded to calendar years."
+                else
+                    "Par bond of ${piece.maturity.toInt()} years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years. Averages smooth large moves.",
             )
         }
         return series(
             SeriesDescriptor(
                 id = id, title = title,
-                description = "Total return of a constant-maturity US Treasury rebuilt from H.15 yields. Income return is the sum of the twelve monthly coupons; yield is December's average. No costs.",
+                description = "Total return of a constant-maturity US Treasury rebuilt from H.15 yields: month-end yields from 1963, monthly averages before. Income return is the sum of the twelve monthly coupons; yield is the year's last (year-end from 1963, December's average before). No costs.",
                 subject = Subject(asset_class = AssetClass(geography = us, fixed_income = FixedIncomeFacets(
                     issuer = Issuer.ISSUER_GOVERNMENT, maturity = bucket, constant_maturity_years = maturityYears, inflation_linked = inflationLinked,
                 ))),

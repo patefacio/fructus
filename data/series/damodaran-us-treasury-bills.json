@@ -1,0 +1,47 @@
+{
+  "id": "damodaran-us-treasury-bills",
+  "title": "US Treasury bills, 3-month (Damodaran)",
+  "description": "Annual total return as published in Aswath Damodaran's historical returns table (NYU Stern), used with his permission: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
+  "subject": {
+    "assetClass": {
+      "geography": {
+        "region": "REGION_COUNTRY",
+        "country": "US"
+      },
+      "cash": {
+        "instrument": "CASH_INSTRUMENT_TREASURY_BILL"
+      }
+    }
+  },
+  "frequency": "FREQUENCY_ANNUAL",
+  "basis": "BASIS_NOMINAL",
+  "currency": "USD",
+  "vehicle": "VEHICLE_INDEX",
+  "first": {
+    "year": 1928
+  },
+  "last": {
+    "year": 2025
+  },
+  "notes": "The source now reports the year's average bill rate, not the year-end rate.",
+  "components": [
+    "COMPONENT_TOTAL_RETURN"
+  ],
+  "segments": [
+    {
+      "start": {
+        "year": 1928
+      },
+      "end": {
+        "year": 2025
+      },
+      "sourceId": "damodaran-histret",
+      "sourceLocation": "histretSP, column \"3-month T.Bill\"",
+      "method": "METHOD_CONVERTED",
+      "methodNotes": "Percent to decimal fraction."
+    }
+  ],
+  "tags": [
+    "permitted"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "damodaran-histret",
+  "title": "Aswath Damodaran, Historical Returns on Stocks, Bonds and Bills: 1928 to the present",
+  "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
+  "citation": "Damodaran, A., Historical Returns on Stocks, Bonds and Bills, NYU Stern School of Business, updated each January.",
+  "terms": {
+    "termsUrl": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datahistory.html",
+    "summary": "Used with the author's written permission (email, 2026-12-13): the annual table, yearly returns only, with his name and a link to his page on every series, refreshed each January. No license is stated on the page; its inputs include vendor data (\"Multiple data services\").",
+    "redistribution": "REDISTRIBUTION_PERMITTED_WITH_ATTRIBUTION",
+    "attribution": "Data: Aswath Damodaran, NYU Stern, used with permission: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html"
+  },
+  "authors": [
+    "Aswath Damodaran"
+  ]
+}

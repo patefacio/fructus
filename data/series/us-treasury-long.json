@@ -1,7 +1,7 @@
 {
   "id": "us-treasury-long",
   "title": "US Treasury, long term (20-year, and 30-year while the 20-year was not published)",
-  "description": "Total return of a constant-maturity US Treasury rebuilt from H.15 yields. Income return is the sum of the twelve monthly coupons; yield is December's average. No costs.",
+  "description": "Total return of a constant-maturity US Treasury rebuilt from H.15 yields: month-end yields from 1963, monthly averages before. Income return is the sum of the twelve monthly coupons; yield is the year's last (year-end from 1963, December's average before). No costs.",
   "subject": {
     "assetClass": {
       "geography": {
@@ -35,12 +35,24 @@
         "year": 1954
       },
       "end": {
+        "year": 1962
+      },
+      "sourceId": "fed-h15",
+      "sourceLocation": "FRED GS20 (monthly average)",
+      "method": "METHOD_RECONSTRUCTED",
+      "methodNotes": "Par bond of 20 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years. Averages smooth large moves."
+    },
+    {
+      "start": {
+        "year": 1963
+      },
+      "end": {
         "year": 1986
       },
       "sourceId": "fed-h15",
-      "sourceLocation": "FRED GS20",
+      "sourceLocation": "FRED DGS20 (daily, last day of each month)",
       "method": "METHOD_RECONSTRUCTED",
-      "methodNotes": "Par bond of 20 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years."
+      "methodNotes": "Par bond of 20 years bought at each month-end yield, priced at the next month-end's, semiannual coupons; months compounded to calendar years."
     },
     {
       "start": {
@@ -50,9 +62,9 @@
         "year": 1993
       },
       "sourceId": "fed-h15",
-      "sourceLocation": "FRED GS30",
+      "sourceLocation": "FRED DGS30 (daily, last day of each month)",
       "method": "METHOD_RECONSTRUCTED",
-      "methodNotes": "Par bond of 30 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years."
+      "methodNotes": "Par bond of 30 years bought at each month-end yield, priced at the next month-end's, semiannual coupons; months compounded to calendar years."
     },
     {
       "start": {
@@ -62,9 +74,9 @@
         "year": 2025
       },
       "sourceId": "fed-h15",
-      "sourceLocation": "FRED GS20",
+      "sourceLocation": "FRED DGS20 (daily, last day of each month)",
       "method": "METHOD_RECONSTRUCTED",
-      "methodNotes": "Par bond of 20 years bought each month at the previous month's average yield, priced at this month's, semiannual coupons; months compounded to calendar years."
+      "methodNotes": "Par bond of 20 years bought at each month-end yield, priced at the next month-end's, semiannual coupons; months compounded to calendar years."
     }
   ],
   "tags": [
