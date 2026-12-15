@@ -66,9 +66,13 @@ object Metrics {
     fun sortino(r: ReturnSeries, mar: ReturnSeries): Double =
         r.years.map { r[it] - mar[it] }.average() / downsideDeviation(r, mar)
 
-    /** Ulcer performance index (Martin ratio): growth rate above the risk-free growth rate, over the Ulcer index. */
+    /**
+     * Ulcer performance index: the average return above the average risk-free return, over the
+     * Ulcer index. This is how Simba's spreadsheet computes it; Martin's original uses the
+     * annualized return in place of the average.
+     */
     fun ulcerPerformance(r: ReturnSeries, riskFree: ReturnSeries): Double =
-        (cagr(r) - cagr(riskFree.slice(r.years))) / ulcerIndex(r)
+        (mean(r) - mean(riskFree.slice(r.years))) / ulcerIndex(r)
 
     /** Pearson correlation of two series over the years they share. */
     fun correlation(a: ReturnSeries, b: ReturnSeries): Double {

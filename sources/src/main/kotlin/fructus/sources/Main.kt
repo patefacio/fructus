@@ -11,7 +11,8 @@ val recipes: List<Recipe> = listOf(TreasuryRecipe(), CpiRecipe(), GoldRecipe(), 
  * `build [--refresh] [--data <dir>] [--home <dir>]`
  *
  * Runs every recipe, then writes the series whose sources permit redistribution to the
- * repository's `data/` and every other series to `~/.fructus/data/`.
+ * repository's `data/` and every other series to `~/.fructus/data/`. When a copy of Simba's
+ * spreadsheet is in `~/.fructus/inputs/simba/`, its series join the local ones.
  */
 fun main(args: Array<String>) {
     require(args.firstOrNull() == "build") { "usage: build [--refresh] [--data <dir>] [--home <dir>]" }
@@ -20,7 +21,11 @@ fun main(args: Array<String>) {
     val repoData = Path.of(option("--data") ?: "data")
     val cache = Cache(home, refresh = "--refresh" in args)
 
-    val built = recipes.flatMap { recipe -> recipe.build(cache).also { println("${recipe.source.id}: ${it.size} series") } }
+    val fetched = recipes.flatMap { recipe -> recipe.build(cache).also { println("${recipe.source.id}: ${it.size} series") } }
+    val simba = SimbaWorkbook.find(home)?.let { path ->
+        SimbaImport.series(path).also { println("${Sources.simba.id}: ${it.size} series from ${path.fileName}") }
+    } ?: emptyList<fructus.model.Series>().also { println("${Sources.simba.id}: no workbook in ${SimbaWorkbook.folder(home)}") }
+    val built = fetched + simba
     val (public, local) = CatalogWriter.partition(built, Sources.all)
     CatalogWriter.write(repoData, CATALOG_VERSION, public, Sources.all)
     CatalogWriter.write(home.data, CATALOG_VERSION, local, Sources.all)

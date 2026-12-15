@@ -16,6 +16,7 @@ dependencies {
     // Reads Shiller's .xls workbook (the HSSF format is in poi itself).
     implementation("org.apache.poi:poi:5.4.1")
     testImplementation(kotlin("test"))
+    testImplementation(project(":analysis"))
 }
 
 application {

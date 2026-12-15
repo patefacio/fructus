@@ -94,6 +94,24 @@ object Sources {
      * license. Permission was asked on 2026-12-14. Until it is given, the series are built only
      * under `~/.fructus/data`.
      */
+    /**
+     * Simba's backtesting spreadsheet, read from the user's own copy (bring your own): nothing is
+     * downloaded, and the series stay on the user's machine.
+     */
+    val simba = Source(
+        id = "simba-backtesting-spreadsheet",
+        title = "Simba's backtesting spreadsheet (Bogleheads community workbook)",
+        authors = listOf("Simba", "siamond", "Bogleheads contributors"),
+        url = "https://www.bogleheads.org/wiki/Simba%27s_backtesting_spreadsheet",
+        citation = "Simba's backtesting spreadsheet, Bogleheads forum and wiki; read from the user's own copy.",
+        terms = Terms(
+            terms_url = "https://www.bogleheads.org/wiki/Simba%27s_backtesting_spreadsheet",
+            summary = "The workbook allows personal, non-commercial, educational use. Its returns are spliced from fund, index and research data under their own terms.",
+            redistribution = Redistribution.REDISTRIBUTION_UNKNOWN,
+            attribution = "Data: Simba's backtesting spreadsheet, Bogleheads.",
+        ),
+    )
+
     val shiller = Source(
         id = "shiller-ie-data",
         title = "Robert J. Shiller, Stock Market Data Used in \"Irrational Exuberance\" (ie_data.xls)",
@@ -108,7 +126,7 @@ object Sources {
         ),
     )
 
-    val all = listOf(fedH15, blsCpi, datahubGold, damodaran, french, shiller)
+    val all = listOf(fedH15, blsCpi, datahubGold, damodaran, french, shiller, simba)
 }
 
 /** True when a source's terms let its values be published in the repository. */

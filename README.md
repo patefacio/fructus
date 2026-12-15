@@ -76,6 +76,20 @@ the end, both from 1966. Bengen's 1994 study found 4.15%, with the worst starts 
 With 10-year Treasuries from 1928 it is 3.67%, also from 1966. See
 [BengenTest](analysis/src/jvmTest/kotlin/fructus/analysis/BengenTest.kt).
 
+**Checked against Simba's spreadsheet.** With your own copy of the Bogleheads backtesting
+spreadsheet in `~/.fructus/inputs/simba/`, `SimbaCheckTest` recomputes its figures from the same
+returns: each series' growth rate, volatility and Sharpe ratio, and every portfolio on
+Compare_Portfolios (growth rates, volatility, downside and upside deviation, drawdown, Ulcer index,
+Sharpe, Sortino, Ulcer performance, both withdrawal rates and their percentiles across 30-year
+periods). On Rev25c all 281 figures agree to about 1e-14. The test is skipped without a copy.
+
+## Your own copy of Simba's spreadsheet
+
+The spreadsheet's terms allow personal, non-commercial, educational use, so fructus never
+downloads or publishes it. Put your copy (`.xlsx`) in `~/.fructus/inputs/simba/` and `build` reads
+its Data_Series sheet into 62 local series, `simba-tsm-us`, `simba-tbm-us` and so on, under
+`~/.fructus/data` only. Each fund's history is the workbook's own splice, net of expense ratios.
+
 ## Build
 
 ```

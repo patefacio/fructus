@@ -67,4 +67,29 @@ class CrossCheckTest {
 
     @Test
     fun `Shiller's CPI matches the BLS CPI-U`() = compare("shiller-us-cpi", "us-cpi-u", 0.002, Component.COMPONENT_INFLATION)
+
+    /**
+     * The rest read your own copy of Simba's spreadsheet, imported by `build` when one is in
+     * `~/.fructus/inputs/simba/`, and are skipped otherwise. Measured on Rev25c, 2026-12-15.
+     *
+     * His S&P 500 starts from Shiller's file but is not the same series: 0.025 over 154 years.
+     */
+    @Test
+    fun `Simba's S&P 500 tracks Shiller's`() = compare("simba-s-and-p-500-tr", "shiller-us-stocks", 0.035)
+
+    /** Measured 0.0022. */
+    @Test
+    fun `Simba's inflation tracks CPI-U`() = compare("simba-inflation-us", "us-cpi-u", 0.004, Component.COMPONENT_INFLATION)
+
+    /** His bills are a money market fund after its launch, net of its expense ratio: measured 0.0027. */
+    @Test
+    fun `Simba's T-bills track the rebuilt bills`() = compare("simba-t-bill", "us-treasury-bills-3m", 0.004)
+
+    /** A fund of intermediate Treasuries against a constant 5-year par bond: measured 0.0114. */
+    @Test
+    fun `Simba's intermediate Treasuries track the 5-year`() = compare("simba-itt", "us-treasury-5y", 0.015)
+
+    /** Measured 0.0063: before the fund, his total market is built from French's data. */
+    @Test
+    fun `Simba's total market tracks French's`() = compare("simba-tsm-us", "french-us-market", 0.01)
 }
