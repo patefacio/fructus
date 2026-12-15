@@ -18,4 +18,5 @@ dependencyResolutionManagement {
 rootProject.name = "fructus"
 
 include(":core")
+include(":analysis")
 include(":sources")

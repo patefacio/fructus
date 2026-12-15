@@ -5,7 +5,8 @@ Multiplatform library (jvm, iOS, wasm).
 
 *Fructus* is Latin for what an asset yields over time.
 
-**Status:** early. The first open series are in [data/](data/) (see below). The data model is
+**Status:** early. The first open series are in [data/](data/) (see below), and the first
+analysis routines are in [analysis/](analysis/) (see Analysis). The data model is
 drafted in protobuf
 ([core/src/commonMain/proto/fructus/v1/](core/src/commonMain/proto/fructus/v1/)); its reasons are
 in [doc/design/data-model.md](doc/design/data-model.md), and the survey it started from is in
@@ -52,10 +53,33 @@ nothing else exists. Averages smooth the largest moves: in 2022 the rebuilt 10-y
 from month-end yields and would return −14.9% from averages. Damodaran's figure, −17.8%, reprices a
 10-year bond once a year from year-end yields.
 
+## Analysis
+
+The `:analysis` module works on annual returns, in common code on every target. It depends only
+on `:core`, so an app can take the data without it.
+
+| What | Where |
+|---|---|
+| A portfolio's yearly returns, rebalanced each year or left to drift | `Backtest.returns` |
+| Balances with a yearly contribution or withdrawal, at the start or end of each year | `Backtest.balances` |
+| Growth rate, mean, volatility, downside and upside deviation, drawdowns, Ulcer index, Sharpe, Sortino, Ulcer performance, correlation, beta, internal rate of return, percentiles | `Metrics` |
+| Maximum withdrawal rate (spends the balance to zero) and perpetual withdrawal rate (keeps it), both exact | `Withdrawals` |
+| Every N-year period of a history, Bengen's SAFEMAX (the lowest maximum rate) and its percentiles | `Periods` |
+
+Withdrawal rates are a fixed real amount, as a fraction of the starting balance, so pass real
+returns (`ReturnSeries.real(cpi)`). Everything is computed from annual returns: what happens
+inside a year is not seen.
+
+**Bengen, rerun.** Half the S&P 500 and half 5-year Treasuries, rebalanced yearly, over every
+30-year period from 1954: SAFEMAX 3.98% with withdrawals at the start of each year and 4.10% at
+the end, both from 1966. Bengen's 1994 study found 4.15%, with the worst starts in the mid-1960s.
+With 10-year Treasuries from 1928 it is 3.67%, also from 1966. See
+[BengenTest](analysis/src/jvmTest/kotlin/fructus/analysis/BengenTest.kt).
+
 ## Build
 
 ```
-./gradlew :core:jvmTest :sources:test
+./gradlew :core:jvmTest :analysis:jvmTest :sources:test
 ./gradlew :sources:run --args="build"            # fetch every source; write data/ and ~/.fructus/data/
 ./gradlew :sources:run --args="build --refresh"  # fetch again even if cached
 ```
