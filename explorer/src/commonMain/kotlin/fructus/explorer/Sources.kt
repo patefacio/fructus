@@ -11,14 +11,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import plusauri.ui.CollapsibleSection
 import plusauri.ui.CopyableTooltipBody
 import plusauri.ui.DescriptionInfoChip
-import plusauri.ui.HoverDetailOptions
+import plusauri.ui.HoverFlightState
+import plusauri.ui.InfoChip
+import plusauri.ui.LocalHoverFlight
+import plusauri.ui.OverflowTooltipText
+import plusauri.ui.TableRowCardOptions
 import plusauri.ui.HoverDetailPopup
 
 /** One row of the data sources table, worked out from a series and the sources it names. */
@@ -54,59 +60,59 @@ object SourceRows {
         )
     }
 
-    /** The hover card's text: the series, then each source it draws on. Plain lines, so it copies cleanly. */
+    /**
+     * The hover card's text: what the columns cannot show. The kind, years, basis, vehicle, measures,
+     * publisher and terms are in the row already, so the card carries the description and the
+     * provenance behind them. Plain lines, so it copies cleanly.
+     */
     fun detail(info: SeriesInfo, sources: List<SourceMeta>): String = buildString {
         val m = info.meta
         fun line(label: String, value: String) { if (value.isNotBlank()) append(label).append(": ").append(value).append('\n') }
         m?.description?.takeIf { it.isNotBlank() }?.let { append(it).append("\n\n") }
-        line("Id", info.id)
-        line("Kind", info.kind.label)
-        line("Years", "${info.returns.firstYear}–${info.returns.lastYear}")
-        m?.facets?.forEach { (k, v) -> line(k, v) }
+        // "Region: Country" says only that a Country line follows.
+        val facets = m?.facets.orEmpty()
+        facets.filterNot { (k, v) -> k == "Region" && v == "Country" && facets.any { it.first == "Country" } }.forEach { (k, v) -> line(k, v) }
         if (m != null) {
-            line("Frequency", m.frequency)
-            line("Basis", m.basis)
-            line("Currency", m.currency)
-            line("Vehicle", m.vehicle)
+            if (m.currency != "USD") line("Currency", m.currency)
             m.fund.forEach { (k, v) -> line("Fund ${k.lowercase()}", v) }
-            line("Measures", m.measures.joinToString(", "))
             for (s in m.segments) {
                 append('\n')
-                line("Years ${s.years} from", s.sourceId)
-                line("Where in the source", s.location)
+                line("${s.years}", listOf(s.location, sources.firstOrNull { it.id == s.sourceId }?.title ?: s.sourceId).filter { it.isNotBlank() }.joinToString(", in "))
                 line("How", listOf(s.method, s.methodNotes).filter { it.isNotBlank() }.joinToString(". "))
                 line("Built from", s.inputs.joinToString(", "))
             }
             if (m.revisions.isNotEmpty()) { append('\n'); m.revisions.forEach { line("Revised", it) } }
-            line("Tags", m.tags.joinToString(", "))
             line("Notes", m.notes)
         }
         if (info.local) line("Stored", "your own copy, in your fructus folder; never part of the web page")
         for (s in sources) {
             append('\n')
-            line("Source", s.title)
-            line("Authors", s.authors.joinToString(", "))
-            line("Citation", s.citation)
+            line("Cite as", s.citation.ifBlank { s.title })
             line("Edition", s.edition)
             line("Retrieved", s.retrievedOn)
             line("Link", s.url)
             line("License", s.license)
-            line("Terms", listOf(s.redistribution, s.termsSummary).filter { it.isNotBlank() }.joinToString(". "))
+            line("Terms", s.termsSummary)
             line("Terms link", s.termsUrl)
             line("Credit", s.attribution)
-            line("Notes", s.notes)
+            line("Source notes", s.notes)
         }
+        append('\n')
+        line("Id", info.id)
     }.trimEnd()
 
+    /** One card size for every row, remembered across rows as Tutilis's tables do. */
+    private val RowCardOptions = TableRowCardOptions.copy(maxWidth = 560.dp, sizeKey = "fructus:data-sources")
+
     private val columns = listOf(
-        Column("Series", "Its name. Hover over a row for everything recorded about it.", 2.6f),
+        Column("Series", "Its name. Hover over a row for everything recorded about it.", 3.3f),
         Column("Kind", "Stocks, bonds, cash, real assets or inflation.", 0.9f),
-        Column("Years", "The first and last years it covers.", 0.9f),
-        Column("Basis", "Nominal is in dollars of the day. Real has inflation already taken out.", 0.7f),
+        Column("Years", "The first and last years it covers.", 1.0f),
+        Column("Basis", "Nominal is in dollars of the day. Real has inflation already taken out.", 0.85f),
         Column("Vehicle", "Index: a market index, with no costs. Fund: a real fund's returns, net of its costs. Research portfolio: built from rules rather than bought, such as the smallest tenth of companies, or a bond rebuilt from its published yields. Statistic: a measure such as inflation.", 1.3f),
-        Column("Measures", "What each yearly figure is. Total return includes dividends or interest reinvested.", 1.7f),
-        Column("Source", "Who published it.", 2.1f),
-        Column("Terms", "Whether it may be shared. Series that may not be shared appear only in the desktop explorer, from your own copy.", 2.3f),
+        Column("Measures", "What each yearly figure is. Total return includes dividends or interest reinvested.", 1.6f),
+        Column("Source", "Who published it.", 1.9f),
+        Column("Terms", "Whether it may be shared. Series that may not be shared appear only in the desktop explorer, from your own copy.", 1.9f),
     )
 
     @Composable
@@ -123,21 +129,33 @@ object SourceRows {
                     for (c in columns) Cell(c.weight) { DescriptionInfoChip(c.label, c.meaning, style = MaterialTheme.typography.labelMedium) }
                 }
                 HorizontalDivider()
-                for (r in rows) {
-                    HoverDetailPopup(
-                        detail = { CopyableTooltipBody(title = r.info.title, detail = r.detail) },
-                        options = HoverDetailOptions(maxWidth = 560.dp),
-                    ) {
+                // Tutilis's table row cards: the series name is a chip, its card opens off the chip's
+                // trailing edge at the pointer's height (so moving down the column is never covered),
+                // and one flight state per table holds a latched card while the pointer reaches for it.
+                val flight = LocalHoverFlight.current ?: remember { HoverFlightState() }
+                CompositionLocalProvider(LocalHoverFlight provides flight) {
+                    for (r in rows) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Cell(columns[0].weight) {
+                                HoverDetailPopup(
+                                    detail = { CopyableTooltipBody(title = r.info.title, detail = r.detail) },
+                                    options = RowCardOptions,
+                                ) {
+                                    InfoChip(
+                                        text = AnnotatedString(r.info.title + if (r.info.local) "  (your data)" else ""),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
                             val cells = listOf(
-                                r.info.title + if (r.info.local) "  (your data)" else "",
                                 r.info.kind.label,
                                 "${r.info.returns.firstYear}–${r.info.returns.lastYear}",
                                 r.basis, r.vehicle, r.measures, r.publisher, r.terms,
                             )
                             cells.forEachIndexed { i, text ->
-                                Cell(columns[i].weight) {
-                                    Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Cell(columns[i + 1].weight) {
+                                    // Clipped to one line; the whole text on hover when it does not fit.
+                                    OverflowTooltipText(text, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }

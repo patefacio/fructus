@@ -95,6 +95,8 @@ class ExplorerTest {
         assertTrue("Country: US" in five && "Maturity: Intermediate" in five && "Issuer: Government" in five, five)
         assertTrue("histretSP, column \"Gold*\"" in gold.detail, gold.detail)
         assertTrue("Credit: Data: Aswath Damodaran" in gold.detail, gold.detail)
+        // The card carries what the columns cannot, not the columns again.
+        for (shown in listOf("Kind:", "Basis:", "Vehicle:", "Measures:", "Authors:", "Frequency:")) assertTrue(shown !in gold.detail, "$shown in\n${gold.detail}")
         // Every public series has a description and at least one known source.
         for (r in SourceRows.of(library)) {
             assertTrue(r.info.meta != null, "${r.info.id} has no description")
