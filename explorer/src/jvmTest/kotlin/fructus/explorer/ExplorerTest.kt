@@ -46,7 +46,36 @@ class ExplorerTest {
     @Test
     fun `weights that do not add up say so`() {
         val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 50.0)))
-        assertEquals(Analyzer.Problem("The weights add up to 50.0%, not 100%."), Analyzer.analyze(spec, Settings(), library))
+        assertEquals(Analyzer.Problem("The weights add up to 50.0%, not 100%.", inEditor = true), Analyzer.analyze(spec, Settings(), library))
+    }
+
+    @Test
+    fun `scaling weights to 100 percent keeps their proportions and lands exactly on 100`() {
+        val spec = PortfolioSpec("A", listOf(Holding("a", 65.0), Holding("b", 20.0), Holding("c", 10.0))).normalized()
+        assertEquals(listOf(68.4, 21.1, 10.5), spec.holdings.map { it.percent })
+        assertEquals(100.0, spec.holdings.sumOf { it.percent }, 1e-9)
+        val thirds = PortfolioSpec("A", listOf(Holding("a", 1.0), Holding("b", 1.0), Holding("c", 1.0))).normalized()
+        assertEquals(100.0, thirds.holdings.sumOf { it.percent }, 1e-9)
+        val empty = PortfolioSpec("A", listOf(Holding("a", 0.0)))
+        assertEquals(empty, empty.normalized())
+    }
+
+    @Test
+    fun `the mix chart always has something to grow and something to shrink`() {
+        val three = listOf(Holding("a", 50.0), Holding("b", 30.0), Holding("c", 20.0))
+        assertEquals(setOf("a"), PortfolioSpec("A", three).effectiveScaled())
+        assertEquals(setOf("a", "b"), PortfolioSpec("A", three, scaled = setOf("a", "b", "c")).effectiveScaled())
+        assertEquals(setOf("b"), PortfolioSpec("A", three, scaled = setOf("b", "gone")).effectiveScaled())
+        assertEquals(emptySet(), PortfolioSpec("A", listOf(Holding("a", 100.0)), scaled = setOf("a")).effectiveScaled())
+        // Gold and Treasuries chosen, the S&P left to shrink: the chart still draws.
+        val mix = PortfolioSpec(
+            "A",
+            listOf(Holding("damodaran-sp500", 65.0), Holding("damodaran-us-treasury-10y", 20.0), Holding("damodaran-gold", 15.0)),
+            scaled = setOf("damodaran-us-treasury-10y", "damodaran-gold"),
+        )
+        val a = (Analyzer.analyze(mix, Settings(), library) as Analyzer.Ok).analysis
+        assertEquals(35, a.currentScaledPercent)
+        assertEquals(11, a.sweep!!.size)
     }
 
     @Test
@@ -61,6 +90,19 @@ class ExplorerTest {
             } finally {
                 scene.close()
             }
+        }
+        // A three-holding mix whose weights fall short of 100%, to show the editor's warning and its fix.
+        val short = PortfolioSpec(
+            "A",
+            listOf(Holding("damodaran-sp500", 65.0), Holding("damodaran-us-treasury-10y", 20.0), Holding("damodaran-gold", 10.0)),
+            scaled = setOf("damodaran-sp500"),
+        )
+        val scene = ImageComposeScene(1280, 900, Density(1f)) { ExplorerApp(library, initialPortfolio = short) }
+        try {
+            scene.render(0)
+            File(out, "editor-short.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
         }
     }
 }

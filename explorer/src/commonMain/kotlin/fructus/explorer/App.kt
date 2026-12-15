@@ -13,16 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +37,20 @@ import androidx.compose.ui.unit.dp
 import fructus.analysis.Drawdowns
 import fructus.analysis.FlowTiming
 import fructus.analysis.Rebalancing
-import plusauri.ui.CompactFilterChip
+import plusauri.ui.ActionKind
+import plusauri.ui.ActionPill
+import plusauri.ui.ButtonData
+import plusauri.ui.ButtonImage
+import plusauri.ui.EnumSelect
+import plusauri.ui.IntegerInput
+import plusauri.ui.YearInput
+import plusauri.ui.LabeledField
+import plusauri.ui.MultiButtonSelect
+import plusauri.ui.MultiButtonSelectDefaults
+import plusauri.ui.PercentInput
+import plusauri.ui.ToggleButtonWidth
+import plusauri.ui.ToggleState
+import plusauri.ui.TwoOptionToggle
 
 /** The four questions. The fourth, the efficient frontier, is still to come. */
 enum class Question(val title: String) {
@@ -57,14 +63,20 @@ const val TUTILIS_URL = "https://www.plusauri.com"
 
 /** The whole explorer. `library` is null while loading. */
 @Composable
-fun ExplorerApp(library: Library?, loadError: String? = null, initialQuestion: Question = Question.SPEND) {
+fun ExplorerApp(
+    library: Library?,
+    loadError: String? = null,
+    initialQuestion: Question = Question.SPEND,
+    /** The first portfolio to show in place of the default 60/40; for tests and links. */
+    initialPortfolio: PortfolioSpec? = null,
+) {
     MaterialTheme {
         Surface(Modifier.fillMaxSize()) {
             when {
                 loadError != null -> Message("Could not load the data: $loadError")
                 library == null -> Message("Loading the series…")
                 library.holdable.isEmpty() -> Message("No series found. Build them first: ./gradlew :sources:run --args=\"build\"")
-                else -> Explorer(library, initialQuestion)
+                else -> Explorer(library, initialQuestion, initialPortfolio)
             }
         }
     }
@@ -74,9 +86,9 @@ fun ExplorerApp(library: Library?, loadError: String? = null, initialQuestion: Q
 private fun Message(text: String) = Box(Modifier.fillMaxSize().padding(32.dp)) { Text(text) }
 
 @Composable
-private fun Explorer(library: Library, initialQuestion: Question) {
+private fun Explorer(library: Library, initialQuestion: Question, initialPortfolio: PortfolioSpec?) {
     var question by remember { mutableStateOf(initialQuestion) }
-    var a by remember { mutableStateOf(defaultPortfolio(library, tilted = false)) }
+    var a by remember { mutableStateOf(initialPortfolio ?: defaultPortfolio(library, tilted = false)) }
     var b by remember { mutableStateOf(defaultPortfolio(library, tilted = true)) }
     var settings by remember { mutableStateOf(Settings()) }
     val resultA = remember(a, settings) { Analyzer.analyze(a, settings, library) }
@@ -93,9 +105,15 @@ private fun Explorer(library: Library, initialQuestion: Question) {
         Spacer(Modifier.height(12.dp))
         SettingsRow(settings) { settings = it }
         Spacer(Modifier.height(8.dp))
-        PrimaryTabRow(selectedTabIndex = question.ordinal, modifier = Modifier.widthIn(max = 900.dp)) {
-            Question.entries.forEach { q -> Tab(selected = q == question, onClick = { question = q }, text = { Text(q.title) }) }
-        }
+        MultiButtonSelect(
+            buttonSelections = Question.entries.map { ButtonData(ButtonImage.Unicode(it.title)) to ToggleState.Deselected },
+            selectedIndex = question.ordinal,
+            onSelectedIndexChange = { question = Question.entries[it] },
+            toolbarOnly = true,
+            widthMode = ToggleButtonWidth.Fit,
+            buttonSize = 36.dp,
+            labelTextStyle = MaterialTheme.typography.titleSmall,
+        )
         Spacer(Modifier.height(16.dp))
         when (question) {
             Question.SPEND -> {
@@ -138,51 +156,44 @@ private fun defaultPortfolio(library: Library, tilted: Boolean): PortfolioSpec {
 @Composable
 private fun SettingsRow(settings: Settings, onChange: (Settings) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        NumberField("Retirement years", settings.periodYears.toDouble(), Modifier.width(140.dp)) { v ->
-            v?.toInt()?.takeIf { it in 1..80 }?.let { onChange(settings.copy(periodYears = it)) }
+        LabeledField("Retirement years") {
+            IntegerInput(
+                value = settings.periodYears,
+                onValueChange = { v -> v?.takeIf { it in 1..80 }?.let { onChange(settings.copy(periodYears = it)) } },
+                allowNegative = false,
+                range = 1..80,
+                modifier = Modifier.width(70.dp),
+            )
         }
-        NumberField("From", settings.fromYear?.toDouble(), Modifier.width(110.dp)) { onChange(settings.copy(fromYear = it?.toInt())) }
-        NumberField("To", settings.toYear?.toDouble(), Modifier.width(110.dp)) { onChange(settings.copy(toYear = it?.toInt())) }
-        Text("Withdraw at the", style = MaterialTheme.typography.bodyMedium)
-        FilterChip(settings.timing == FlowTiming.START_OF_YEAR, { onChange(settings.copy(timing = FlowTiming.START_OF_YEAR)) }, { Text("start of each year") })
-        FilterChip(settings.timing == FlowTiming.END_OF_YEAR, { onChange(settings.copy(timing = FlowTiming.END_OF_YEAR)) }, { Text("end") })
+        LabeledField("From") {
+            YearInput(value = settings.fromYear, onValueChange = { onChange(settings.copy(fromYear = it)) }, yearRange = 1800..2100, placeholder = "first")
+        }
+        LabeledField("To") {
+            YearInput(value = settings.toYear, onValueChange = { onChange(settings.copy(toYear = it)) }, yearRange = 1800..2100, placeholder = "last")
+        }
+        LabeledField("Withdraw at the") {
+            TwoOptionToggle("start of each year", "end", settings.timing == FlowTiming.END_OF_YEAR, { end ->
+                onChange(settings.copy(timing = if (end) FlowTiming.END_OF_YEAR else FlowTiming.START_OF_YEAR))
+            })
+        }
     }
 }
 
-/** A number field that keeps what is typed and reports a value only when it parses (null when empty). */
-@Composable
-private fun NumberField(label: String, value: Double?, modifier: Modifier, onValue: (Double?) -> Unit) {
-    var text by remember { mutableStateOf(value?.let(::plain).orEmpty()) }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { t ->
-            text = t
-            if (t.isBlank()) onValue(null) else t.trim().removeSuffix("%").toDoubleOrNull()?.let(onValue)
-        },
-        label = { Text(label) },
-        singleLine = true,
-        modifier = modifier,
-    )
-}
-
-private fun plain(d: Double): String = if (d == kotlin.math.floor(d)) d.toLong().toString() else d.toString()
-
 @Composable
 private fun PortfolioEditor(spec: PortfolioSpec, library: Library, accent: Color? = null, onChange: (PortfolioSpec) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Portfolio ${spec.name}", style = MaterialTheme.typography.titleMedium, color = accent ?: Color.Unspecified)
-            val total = spec.holdings.sumOf { it.percent }
-            if (kotlin.math.abs(total - 100.0) > 0.01) Text("adds up to ${fmt(total)}%", color = Palette.negative, style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.width(12.dp))
-            Text("Rebalance", style = MaterialTheme.typography.bodyMedium)
-            FilterChip(spec.rebalancing == Rebalancing.ANNUAL, { onChange(spec.copy(rebalancing = Rebalancing.ANNUAL)) }, { Text("yearly") })
-            FilterChip(spec.rebalancing == Rebalancing.NEVER, { onChange(spec.copy(rebalancing = Rebalancing.NEVER)) }, { Text("never") })
+            LabeledField("Rebalance") {
+                TwoOptionToggle("yearly", "never", spec.rebalancing == Rebalancing.NEVER, { never ->
+                    onChange(spec.copy(rebalancing = if (never) Rebalancing.NEVER else Rebalancing.ANNUAL))
+                })
+            }
         }
         spec.holdings.forEachIndexed { i, h ->
             // A row is keyed by its position and series, so retyping one field never resets another.
             androidx.compose.runtime.key(i, h.id) {
-                HoldingRow(h, library,
+                HoldingRow(h, library, taken = spec.holdings.map { it.id }.toSet() - h.id,
                     onChange = { nh ->
                         // A new series takes the place of the old one in the mix chart's choice: in it if it is stocks.
                         val scaled = if (nh.id == h.id) spec.scaled else spec.scaled - h.id + listOfNotNull(nh.id.takeIf { library[it]?.kind == Kind.STOCKS })
@@ -192,46 +203,66 @@ private fun PortfolioEditor(spec: PortfolioSpec, library: Library, accent: Color
                 )
             }
         }
-        TextButton(onClick = {
-            val unused = library.holdable.firstOrNull { s -> spec.holdings.none { it.id == s.id } } ?: return@TextButton
-            onChange(spec.copy(holdings = spec.holdings + Holding(unused.id, 0.0), scaled = spec.scaled + listOfNotNull(unused.id.takeIf { unused.kind == Kind.STOCKS })))
-        }) { Text("+ Add a holding") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val unused = library.holdable.firstOrNull { s -> spec.holdings.none { it.id == s.id } }
+            ActionPill("Add a holding", ActionKind.Add, enabled = unused != null, onClick = {
+                unused ?: return@ActionPill
+                onChange(spec.copy(holdings = spec.holdings + Holding(unused.id, 0.0), scaled = spec.scaled + listOfNotNull(unused.id.takeIf { unused.kind == Kind.STOCKS })))
+            })
+            val total = spec.holdings.sumOf { it.percent }
+            if (kotlin.math.abs(total - 100.0) > 0.01) {
+                Text("The weights add up to ${fmt(total)}%.", color = Palette.negative, style = MaterialTheme.typography.bodySmall)
+                if (total > 0.0) ActionPill("Scale to 100%", ActionKind.Reset, onClick = { onChange(spec.normalized()) })
+            }
+        }
     }
 }
 
 @Composable
-private fun HoldingRow(h: Holding, library: Library, onChange: (Holding) -> Unit, onRemove: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val info = library[h.id]
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.width(340.dp)) {
-                Text(info?.title ?: h.id, maxLines = 1)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                for (kind in Kind.entries) {
-                    val group = library.holdable.filter { it.kind == kind }
-                    if (group.isEmpty()) continue
-                    Text(kind.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                    for (s in group) {
-                        DropdownMenuItem(
-                            text = { Text("${s.title}  ${s.returns.firstYear}–${s.returns.lastYear}${if (s.local) "  (your data)" else ""}") },
-                            onClick = { open = false; onChange(h.copy(id = s.id)) },
-                        )
-                    }
-                }
-            }
+private fun HoldingRow(h: Holding, library: Library, taken: Set<String>, onChange: (Holding) -> Unit, onRemove: () -> Unit) {
+    // Grouped by kind, so the list reads stocks, then bonds, then cash and the rest.
+    val options = remember(library, taken) { library.holdable.filter { it.id !in taken }.sortedBy { it.kind.ordinal } }
+    val current = library[h.id]
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // A fixed-width cell, so the weight and cost columns line up row to row.
+        Box(Modifier.width(340.dp)) {
+            if (current != null) EnumSelect(
+                options = options,
+                value = current,
+                onValueChange = { onChange(h.copy(id = it.id)) },
+                display = { s -> "${s.kind.label} · ${s.title}  ${s.returns.firstYear}–${s.returns.lastYear}${if (s.local) "  (your data)" else ""}" },
+                displaySelected = { it.title },
+                modifier = Modifier.fillMaxWidth(),
+            ) else Text(h.id)
         }
-        NumberField("Weight %", h.percent, Modifier.width(100.dp)) { onChange(h.copy(percent = it ?: 0.0)) }
-        NumberField("Cost %", h.expenseRatioPercent.takeIf { it != 0.0 }, Modifier.width(100.dp)) { onChange(h.copy(expenseRatioPercent = (it ?: 0.0).coerceIn(0.0, 20.0))) }
-        TextButton(onClick = onRemove) { Text("Remove") }
+        LabeledField("Weight") {
+            PercentInput(
+                value = h.percent / 100.0,
+                onValueChange = { onChange(h.copy(percent = (it ?: 0.0) * 100.0)) },
+                range = 0.0..1.0,
+                decimalPlaces = 1,
+                blankWhenZero = true,
+                modifier = Modifier.width(90.dp),
+            )
+        }
+        LabeledField("Yearly cost") {
+            PercentInput(
+                value = h.expenseRatioPercent / 100.0,
+                onValueChange = { onChange(h.copy(expenseRatioPercent = ((it ?: 0.0) * 100.0).coerceIn(0.0, 20.0))) },
+                range = 0.0..0.2,
+                decimalPlaces = 2,
+                blankWhenZero = true,
+                modifier = Modifier.width(90.dp),
+            )
+        }
+        ActionPill("Remove", ActionKind.Remove, onClick = onRemove)
     }
 }
 
 @Composable
 private fun Outcome(outcome: Analyzer.Outcome, content: @Composable (Analysis) -> Unit) {
     when (outcome) {
-        is Analyzer.Problem -> Text(outcome.message, color = Palette.negative)
+        is Analyzer.Problem -> if (!outcome.inEditor) Text(outcome.message, color = Palette.negative)
         is Analyzer.Ok -> Column(Modifier.widthIn(max = 1100.dp)) { content(outcome.analysis) }
     }
 }
@@ -265,8 +296,9 @@ private fun Spend(a: Analysis, settings: Settings, library: Library, onScaled: (
  */
 @Composable
 private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> Unit) {
-    val holdings = a.spec.holdings.filter { it.percent != 0.0 }
-    val chosen = holdings.filter { it.id in a.spec.scaled }
+    val holdings = a.spec.weighted
+    val chosenIds = a.spec.effectiveScaled()
+    val chosen = holdings.filter { it.id in chosenIds }
     fun name(id: String) = library[id]?.title ?: id
     val subject = when (chosen.size) {
         0 -> "the holdings you choose"
@@ -278,14 +310,31 @@ private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> U
         "The chosen holdings rise together from 0% to 100% of the portfolio, and the others shrink together, " +
             "each group keeping its own proportions. Your portfolio's figures above do not change. The dashed line marks your mix.",
     )
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Scale up", style = MaterialTheme.typography.bodyMedium)
-        for (h in holdings) {
-            val on = h.id in a.spec.scaled
-            CompactFilterChip(
-                selected = on,
-                onClick = { onScaled(if (on) a.spec.scaled - h.id else a.spec.scaled + h.id) },
-                label = { Text(name(h.id), maxLines = 1) },
+    if (holdings.size >= 2) {
+        val mask = holdings.map { it.id in chosenIds }
+        // The last unchosen holding cannot be chosen too: something has to shrink. The floor of one
+        // chosen is the control's own (minSelected), so the chart never has nothing to draw.
+        val lastLeft = mask.count { !it } == 1
+        LabeledField("Scale up") {
+            MultiButtonSelect(
+                buttonSelections = holdings.map { ButtonData(ButtonImage.Unicode(name(it.id))) to ToggleState.Deselected },
+                selectedMask = mask,
+                onToggle = { i -> val id = holdings[i].id; onScaled(if (id in chosenIds) chosenIds - id else chosenIds + id) },
+                minSelected = 1,
+                enabledMask = mask.map { on -> on || !lastLeft },
+                tooltips = mask.map { on ->
+                    when {
+                        on && mask.count { it } == 1 -> "At least one holding has to grow."
+                        !on && lastLeft -> "At least one holding has to shrink."
+                        on -> "Grows from 0% to 100%. Click to hold it steady with the others."
+                        else -> "Shrinks as the chosen ones grow. Click to grow it with them."
+                    }
+                },
+                toolbarOnly = true,
+                widthMode = ToggleButtonWidth.Fit,
+                buttonSize = MultiButtonSelectDefaults.CompactHeight,
+                labelTextStyle = MaterialTheme.typography.labelSmall,
+                wrap = true,
             )
         }
     }
@@ -302,7 +351,7 @@ private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> U
             marker = a.currentScaledPercent?.toDouble(),
         )
     } ?: Text(
-        "Choose at least one holding to scale up, and leave at least one unchosen.",
+        "Add a second holding to see how the mix matters.",
         style = MaterialTheme.typography.bodySmall,
     )
 }

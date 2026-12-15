@@ -26,7 +26,40 @@ data class PortfolioSpec(
     val holdings: List<Holding>,
     val rebalancing: Rebalancing = Rebalancing.ANNUAL,
     val scaled: Set<String> = emptySet(),
-)
+) {
+    /** The holdings with a weight, in the order written. */
+    val weighted: List<Holding> get() = holdings.filter { it.percent != 0.0 }
+
+    /**
+     * The series the mix chart scales up, always a usable choice when there are two or more
+     * holdings: at least one is scaled and at least one is not, so the chart never vanishes. An
+     * empty choice falls back to the first holding, and a choice of all of them leaves out the last.
+     */
+    fun effectiveScaled(): Set<String> {
+        val ids = weighted.map { it.id }
+        if (ids.size < 2) return emptySet()
+        val chosen = ids.filter { it in scaled }
+        return when {
+            chosen.isEmpty() -> setOf(ids.first())
+            chosen.size == ids.size -> ids.dropLast(1).toSet()
+            else -> chosen.toSet()
+        }
+    }
+
+    /**
+     * The same holdings with their weights scaled to add up to 100%, each to a tenth of a percent.
+     * The rounding remainder goes to the largest holding, so the total is exactly 100. Unchanged
+     * when the weights add up to nothing.
+     */
+    fun normalized(): PortfolioSpec {
+        val total = holdings.sumOf { it.percent }
+        if (total <= 0.0) return this
+        val scaledWeights = holdings.map { kotlin.math.round(it.percent / total * 1000.0) / 10.0 }.toMutableList()
+        val largest = scaledWeights.indices.maxBy { scaledWeights[it] }
+        scaledWeights[largest] = kotlin.math.round((scaledWeights[largest] + 100.0 - scaledWeights.sum()) * 10.0) / 10.0
+        return copy(holdings = holdings.mapIndexed { i, h -> h.copy(percent = scaledWeights[i]) })
+    }
+}
 
 /** The settings shared by every question. */
 data class Settings(val periodYears: Int = 30, val timing: FlowTiming = FlowTiming.START_OF_YEAR, val fromYear: Int? = null, val toYear: Int? = null)
@@ -57,13 +90,14 @@ class Analysis(
 object Analyzer {
     sealed interface Outcome
     data class Ok(val analysis: Analysis) : Outcome
-    data class Problem(val message: String) : Outcome
+    /** [inEditor] when the portfolio editor already says it, beside its fix, so the results area stays quiet. */
+    data class Problem(val message: String, val inEditor: Boolean = false) : Outcome
 
     fun analyze(spec: PortfolioSpec, settings: Settings, library: Library): Outcome {
         val holdings = spec.holdings.filter { it.percent != 0.0 }
         if (holdings.isEmpty()) return Problem("Add at least one holding.")
         val total = holdings.sumOf { it.percent }
-        if (kotlin.math.abs(total - 100.0) > 0.01) return Problem("The weights add up to ${fmt(total)}%, not 100%.")
+        if (kotlin.math.abs(total - 100.0) > 0.01) return Problem("The weights add up to ${fmt(total)}%, not 100%.", inEditor = true)
         val dupes = holdings.groupBy { it.id }.filterValues { it.size > 1 }.keys
         if (dupes.isNotEmpty()) return Problem("${dupes.first()} is listed twice.")
         val series = holdings.associate { h -> h.id to (library[h.id]?.returns ?: return Problem("No series ${h.id}.")) }
@@ -80,11 +114,12 @@ object Analyzer {
         val nominal = Backtest.returns(portfolio, series, years)
         val real = nominal.real(inflation.returns)
         val periods = Periods.all(real, settings.periodYears, settings.timing)
-        val up = holdings.filter { it.id in spec.scaled }
-        val down = holdings.filterNot { it.id in spec.scaled }
+        val chosen = spec.effectiveScaled()
+        val up = holdings.filter { it.id in chosen }
+        val down = holdings.filterNot { it.id in chosen }
         val sweep = if (up.isEmpty() || down.isEmpty() || periods.isEmpty()) null else (0..100 step 10).map { share ->
             val reweighted = holdings.map { h ->
-                val isUp = h.id in spec.scaled
+                val isUp = h.id in chosen
                 val groupTotal = (if (isUp) up else down).sumOf { it.percent }
                 val groupShare = if (isUp) share.toDouble() else 100.0 - share
                 h.copy(percent = h.percent / groupTotal * groupShare)
