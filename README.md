@@ -95,6 +95,29 @@ Compare_Portfolios (growth rates, volatility, downside and upside deviation, dra
 Sharpe, Sortino, Ulcer performance, both withdrawal rates and their percentiles across 30-year
 periods). On Rev25c all 281 figures agree to about 1e-14. The test is skipped without a copy.
 
+## Explorer
+
+A page that answers questions about a portfolio's history, built on the analysis module:
+
+1. **How much could I have spent?** SAFEMAX and its percentiles; SAFEMAX by the share in stocks,
+   with the stocks and the rest scaled together; every retirement by the year it started.
+2. **Could I have stood it?** Growth of 1 after inflation, how far below its high each year, and
+   the deepest falls with the years each took to recover.
+3. **Does my tilt matter?** Two portfolios over the years both cover: the metrics side by side,
+   the telltale chart, and each retirement's maximum withdrawal rate.
+
+A fourth, a historical efficient frontier, is planned. Each holding can carry a yearly cost
+(expense ratio), and any series can be ticked as stocks for the sweep.
+
+```
+./gradlew :explorer:wasmJsBrowserDevelopmentRun   # in the browser, public series: http://localhost:8080
+./gradlew :explorer:run                           # on the desktop, public and your local series
+```
+
+The web build carries a copy of `data/` and nothing from `~/.fructus`. The desktop build also
+offers your local series (French, Shiller, your copy of Simba's spreadsheet), marked "your data".
+`ExplorerTest` renders each question to `explorer/build/screenshots/`.
+
 ## Your own copy of Simba's spreadsheet
 
 The spreadsheet's terms allow personal, non-commercial, educational use, so fructus never

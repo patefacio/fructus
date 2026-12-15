@@ -148,4 +148,17 @@ class AnalysisTest {
             assertEquals(0.06, Backtest.moneyWeightedReturn(r, 100.0, DoubleArray(20) { 5.0 + it }, timing)!!, 1e-9)
         }
     }
+
+    @Test
+    fun `drawdown episodes run from peak to trough to recovery`() {
+        // Levels at year-ends 1999..2005: 1, 1.1, 0.55, 0.66, 1.32, 1.188, 1.2474
+        val r = series(0.10, -0.50, 0.20, 1.0, -0.10, 0.05)
+        val e = Drawdowns.episodes(r)
+        assertEquals(2, e.size)
+        assertEquals(DrawdownEpisode(peakYear = 2000, troughYear = 2001, depth = -0.5, recoveryYear = 2003), e[0].copy(depth = kotlin.math.round(e[0].depth * 1e12) / 1e12))
+        assertEquals(2003, e[1].peakYear)
+        assertEquals(null, e[1].recoveryYear)
+        assertEquals(2, e[1].yearsUnderWater(2005))
+        assertEquals(Metrics.maxDrawdown(r), e[0].depth, 1e-12)
+    }
 }

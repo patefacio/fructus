@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        google()
         mavenCentral()
     }
 }
@@ -12,6 +13,7 @@ plugins {
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
+        google()
     }
 }
 
@@ -20,3 +22,4 @@ rootProject.name = "fructus"
 include(":core")
 include(":analysis")
 include(":sources")
+include(":explorer")

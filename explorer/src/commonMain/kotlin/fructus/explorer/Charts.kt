@@ -1,0 +1,187 @@
+package fructus.explorer
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.log10
+import kotlin.math.pow
+
+/** Two hues that stay distinct for most color vision, plus a neutral for reference lines. */
+object Palette {
+    val a = Color(0xFF2F6DB5)
+    val b = Color(0xFFD07A1F)
+    val c = Color(0xFF5B8C3A)
+    val reference = Color(0xFF8A8A8A)
+    val negative = Color(0xFFB8453A)
+    val grid = Color(0x1F000000)
+}
+
+/** A line to draw: x values (years, or a share in percent) and y values. */
+class Line(val label: String, val color: Color, val points: List<Pair<Double, Double>>, val dashed: Boolean = false)
+
+/** A horizontal line across the chart, such as SAFEMAX, labeled at its right end. */
+class Rule(val label: String, val y: Double, val color: Color = Palette.reference)
+
+/**
+ * A line or bar chart with axes, drawn on a Canvas. `formatY` writes the axis labels, `logY` draws
+ * the y axis on a log scale (for growth over a century), and `bars` draws the first line as bars.
+ */
+@Composable
+fun Chart(
+    lines: List<Line>,
+    formatY: (Double) -> String,
+    modifier: Modifier = Modifier,
+    rules: List<Rule> = emptyList(),
+    logY: Boolean = false,
+    bars: Boolean = false,
+    zeroLine: Boolean = false,
+    formatX: (Double) -> String = { it.toInt().toString() },
+    marker: Double? = null,
+) {
+    val measurer = rememberTextMeasurer()
+    val labelStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF555555))
+    Column(modifier) {
+        Canvas(Modifier.fillMaxWidth().height(260.dp)) {
+            val all = lines.flatMap { it.points }
+            if (all.isEmpty()) return@Canvas
+            val tx = { y: Double -> if (logY) ln(y) else y }
+            var yMin = (all.map { it.second } + rules.map { it.y }).minOf { tx(it) }
+            var yMax = (all.map { it.second } + rules.map { it.y }).maxOf { tx(it) }
+            if (zeroLine || bars) { yMin = minOf(yMin, 0.0); yMax = maxOf(yMax, 0.0) }
+            if (yMax - yMin < 1e-9) { yMax += 1.0; yMin -= 1.0 }
+            val pad = (yMax - yMin) * 0.06
+            yMin -= pad; yMax += pad
+            val xMin = all.minOf { it.first }
+            val xMax = all.maxOf { it.first }.let { if (it == xMin) xMin + 1 else it }
+            val left = 56.dp.toPx()
+            val right = 12.dp.toPx()
+            val top = 8.dp.toPx()
+            val bottom = 22.dp.toPx()
+            val w = size.width - left - right
+            val h = size.height - top - bottom
+            val slot = if (bars) w / ((xMax - xMin) + 1).toFloat() else 0f
+            fun x(v: Double) = left + slot / 2 + ((v - xMin) / (xMax - xMin)).toFloat() * (w - slot)
+            fun y(v: Double) = top + ((yMax - tx(v)) / (yMax - yMin)).toFloat() * h
+
+            // Grid and y labels.
+            for (tick in ticks(yMin, yMax, logY)) {
+                val py = top + ((yMax - tx(tick)) / (yMax - yMin)).toFloat() * h
+                drawLine(Palette.grid, Offset(left, py), Offset(left + w, py))
+                label(measurer, formatY(tick), labelStyle, Offset(left - 6.dp.toPx(), py), alignRight = true)
+            }
+            // X labels.
+            for (tick in ticks(xMin, xMax, false)) {
+                val px = x(tick)
+                label(measurer, formatX(tick), labelStyle, Offset(px, top + h + 4.dp.toPx()), center = true)
+            }
+            if (zeroLine && !logY) drawLine(Palette.reference, Offset(left, y(0.0)), Offset(left + w, y(0.0)))
+            marker?.let { m ->
+                drawLine(Palette.reference, Offset(x(m), top), Offset(x(m), top + h), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f)))
+            }
+
+            lines.forEachIndexed { index, line ->
+                if (bars && index == 0) {
+                    val barWidth = (slot * 0.75f).coerceAtLeast(1f)
+                    for ((px, py) in line.points) {
+                        val yTop = y(maxOf(py, 0.0))
+                        val yBottom = y(minOf(py, 0.0))
+                        drawRect(if (py < 0) Palette.negative else line.color, Offset(x(px) - barWidth / 2, yTop), Size(barWidth, yBottom - yTop))
+                    }
+                } else {
+                    val path = Path()
+                    line.points.forEachIndexed { i, (px, py) -> if (i == 0) path.moveTo(x(px), y(py)) else path.lineTo(x(px), y(py)) }
+                    drawPath(path, line.color, style = Stroke(width = 2.dp.toPx(), pathEffect = if (line.dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null))
+                    if (line.points.size <= 12) line.points.forEach { (px, py) -> drawCircle(line.color, 3.dp.toPx(), Offset(x(px), y(py))) }
+                }
+            }
+            for (rule in rules) {
+                val py = y(rule.y)
+                drawLine(rule.color, Offset(left, py), Offset(left + w, py), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+                // The label sits in a box of the background color, so it reads over bars.
+                val layout = measurer.measure(rule.label, labelStyle.copy(color = rule.color))
+                val at = Offset(left + w - layout.size.width - 8.dp.toPx(), py - layout.size.height - 4.dp.toPx())
+                drawRect(Color(0xF2FFFFFF), at - Offset(3.dp.toPx(), 1.dp.toPx()), Size(layout.size.width + 6.dp.toPx(), layout.size.height + 2.dp.toPx()))
+                drawText(layout, topLeft = at)
+            }
+        }
+        if (lines.size > 1 || lines.any { it.label.isNotEmpty() }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 56.dp)) {
+                for (line in lines.filter { it.label.isNotEmpty() }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(width = 14.dp, height = 3.dp).background(line.color))
+                        Spacer(Modifier.width(6.dp))
+                        Text(line.label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.label(measurer: TextMeasurer, text: String, style: TextStyle, at: Offset, alignRight: Boolean = false, center: Boolean = false) {
+    val layout = measurer.measure(text, style)
+    val dx = when {
+        alignRight -> -layout.size.width.toFloat()
+        center -> -layout.size.width / 2f
+        else -> 0f
+    }
+    val dy = if (center) 0f else -layout.size.height / 2f
+    drawText(layout, topLeft = Offset(at.x + dx, at.y + dy))
+}
+
+/** Round tick values between `lo` and `hi`; on a log scale, 1-2-5 steps of the underlying values. */
+private fun ticks(lo: Double, hi: Double, log: Boolean): List<Double> {
+    if (log) {
+        val out = mutableListOf<Double>()
+        var decade = 10.0.pow(floor(lo / ln(10.0)))
+        while (ln(decade) <= hi) {
+            for (m in listOf(1.0, 2.0, 5.0)) {
+                val v = decade * m
+                if (ln(v) in lo..hi) out += v
+            }
+            decade *= 10
+        }
+        return out
+    }
+    val span = hi - lo
+    val raw = span / 5
+    val magnitude = 10.0.pow(floor(log10(raw)))
+    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * magnitude }.first { it >= raw }
+    val out = mutableListOf<Double>()
+    var v = kotlin.math.ceil(lo / step) * step
+    while (v <= hi + 1e-12) {
+        out += if (abs(v) < step * 1e-9) 0.0 else v
+        v += step
+    }
+    return out
+}
