@@ -123,4 +123,29 @@ class AnalysisTest {
         assertEquals(worst.maximumWithdrawalRate, Periods.withdrawalRatePercentile(periods, 0.0))
         assertTrue(Periods.all(r, 6).isEmpty())
     }
+
+    @Test
+    fun `an expense ratio comes off its holding's return each year`() {
+        val s = mapOf("a" to series(0.10, 0.10), "b" to series(0.0, 0.0))
+        val p = Backtest.returns(Portfolio(mapOf("a" to 0.5, "b" to 0.5), expenseRatios = mapOf("a" to 0.01)), s)
+        assertEquals(0.045, p[2000], 1e-15)
+        assertFailsWith<IllegalArgumentException> { Portfolio(mapOf("a" to 1.0), expenseRatios = mapOf("b" to 0.01)) }
+    }
+
+    @Test
+    fun `flows may change from year to year`() {
+        val r = series(0.10, 0.10, 0.0)
+        val b = Backtest.balances(r, 100.0, doubleArrayOf(10.0, 0.0, -50.0))
+        assertEquals(121.0, b[1], 1e-12)
+        assertEquals(133.1, b[2], 1e-12)
+        assertEquals(83.1, b[3], 1e-12)
+    }
+
+    @Test
+    fun `the money-weighted return of a steady return is that return`() {
+        val r = ReturnSeries(1990, DoubleArray(20) { 0.06 })
+        for (timing in FlowTiming.entries) {
+            assertEquals(0.06, Backtest.moneyWeightedReturn(r, 100.0, DoubleArray(20) { 5.0 + it }, timing)!!, 1e-9)
+        }
+    }
 }

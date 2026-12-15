@@ -61,7 +61,8 @@ on `:core`, so an app can take the data without it.
 | What | Where |
 |---|---|
 | A portfolio's yearly returns, rebalanced each year or left to drift | `Backtest.returns` |
-| Balances with a yearly contribution or withdrawal, at the start or end of each year | `Backtest.balances` |
+| Expense ratios, to hold an index through a fund (`Portfolio.expenseRatios`) | `Backtest.returns` |
+| Balances with a contribution or withdrawal each year, fixed or changing, at the start or end of the year; the investor's money-weighted return | `Backtest.balances`, `Backtest.moneyWeightedReturn` |
 | Growth rate, mean, volatility, downside and upside deviation, drawdowns, Ulcer index, Sharpe, Sortino, Ulcer performance, correlation, beta, internal rate of return, percentiles | `Metrics` |
 | Maximum withdrawal rate (spends the balance to zero) and perpetual withdrawal rate (keeps it), both exact | `Withdrawals` |
 | Every N-year period of a history, Bengen's SAFEMAX (the lowest maximum rate) and its percentiles | `Periods` |
@@ -75,6 +76,17 @@ inside a year is not seen.
 the end, both from 1966. Bengen's 1994 study found 4.15%, with the worst starts in the mid-1960s.
 With 10-year Treasuries from 1928 it is 3.67%, also from 1966. See
 [BengenTest](analysis/src/jvmTest/kotlin/fructus/analysis/BengenTest.kt).
+
+**From the command line.** Back-test any built series, public or local:
+
+```
+./gradlew -q :sources:run --args="analyze damodaran-sp500=50% us-treasury-5y=50%"
+./gradlew -q :sources:run --args="analyze damodaran-sp500=60% us-treasury-10y=40% --er damodaran-sp500=0.04% --years 40 --timing end"
+```
+
+It prints the holdings, the metrics in nominal and real terms, and every N-year period:
+SAFEMAX, the percentiles of the withdrawal rates and growth rates, and the worst periods.
+`analyze` alone prints the options.
 
 **Checked against Simba's spreadsheet.** With your own copy of the Bogleheads backtesting
 spreadsheet in `~/.fructus/inputs/simba/`, `SimbaCheckTest` recomputes its figures from the same

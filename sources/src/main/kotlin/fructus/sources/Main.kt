@@ -7,6 +7,20 @@ const val CATALOG_VERSION = "0.1.0"
 
 val recipes: List<Recipe> = listOf(TreasuryRecipe(), CpiRecipe(), GoldRecipe(), DamodaranRecipe(), FrenchRecipe(), ShillerRecipe())
 
+/** `build ...` builds the series; `analyze ...` back-tests a portfolio of them (see [Analyze]). */
+fun main(args: Array<String>) {
+    when (args.firstOrNull()) {
+        "build" -> build(args)
+        "analyze" -> try {
+            print(Analyze.run(args.drop(1)))
+        } catch (e: IllegalArgumentException) {
+            System.err.println(e.message)
+            kotlin.system.exitProcess(2)
+        }
+        else -> error("usage: build [--refresh] [--data <dir>] [--home <dir>]\n   or: ${Analyze.USAGE.removePrefix("usage: ")}")
+    }
+}
+
 /**
  * `build [--refresh] [--data <dir>] [--home <dir>]`
  *
@@ -14,8 +28,7 @@ val recipes: List<Recipe> = listOf(TreasuryRecipe(), CpiRecipe(), GoldRecipe(), 
  * repository's `data/` and every other series to `~/.fructus/data/`. When a copy of Simba's
  * spreadsheet is in `~/.fructus/inputs/simba/`, its series join the local ones.
  */
-fun main(args: Array<String>) {
-    require(args.firstOrNull() == "build") { "usage: build [--refresh] [--data <dir>] [--home <dir>]" }
+fun build(args: Array<String>) {
     fun option(name: String) = args.indexOf(name).takeIf { it >= 0 }?.let { args[it + 1] }
     val home = option("--home")?.let { FructusHome(Path.of(it)) } ?: FructusHome.default()
     val repoData = Path.of(option("--data") ?: "data")
