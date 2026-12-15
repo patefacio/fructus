@@ -95,13 +95,11 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
     val resultB = remember(b, settings) { Analyzer.analyze(b, settings, library) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Text("fructus explorer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Text(
-            "Questions about a portfolio's history, answered from annual returns. Withdrawals are a fixed amount that rises with inflation, " +
-                "as a share of the starting balance. Everything here is computed from annual returns, so what happens inside a year is not seen.",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.widthIn(max = 900.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("fructus explorer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            HelpChip(Help.about)
+        }
+        Text("Questions about a portfolio's history, answered from a century of yearly returns.", style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(12.dp))
         SettingsRow(settings) { settings = it }
         Spacer(Modifier.height(8.dp))
@@ -137,6 +135,8 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         Spacer(Modifier.height(8.dp))
+        SourceRows.Table(library)
+        Spacer(Modifier.height(16.dp))
         Footer(library, listOf(a, b).takeIf { question == Question.TILT } ?: listOf(a))
     }
 }
@@ -176,6 +176,7 @@ private fun SettingsRow(settings: Settings, onChange: (Settings) -> Unit) {
                 onChange(settings.copy(timing = if (end) FlowTiming.END_OF_YEAR else FlowTiming.START_OF_YEAR))
             })
         }
+        HelpChip(Help.settings)
     }
 }
 
@@ -189,6 +190,7 @@ private fun PortfolioEditor(spec: PortfolioSpec, library: Library, accent: Color
                     onChange(spec.copy(rebalancing = if (never) Rebalancing.NEVER else Rebalancing.ANNUAL))
                 })
             }
+            HelpChip(Help.portfolio)
         }
         spec.holdings.forEachIndexed { i, h ->
             // A row is keyed by its position and series, so retyping one field never resets another.
@@ -279,9 +281,10 @@ private fun Spend(a: Analysis, settings: Settings, library: Library, onScaled: (
         "The most you could have withdrawn each year, rising with inflation, that lasted every ${settings.periodYears}-year retirement " +
             "starting ${a.periods.first().startYear}–${a.periods.last().startYear}. The worst began in ${worst.startYear}. " +
             "In 95% of those retirements ${pct(a.withdrawalPercentile(0.05)!!)} would have lasted, and in half of them ${pct(a.withdrawalPercentile(0.5)!!)}.",
+        Help.safemax,
     )
     MixChart(a, library, onScaled)
-    Section("Every retirement by the year it started", "The most each could have withdrawn. The red line is SAFEMAX.")
+    Section("Every retirement by the year it started", Help.retirements)
     Chart(
         listOf(Line("", Palette.a, a.periods.map { it.startYear.toDouble() to it.maximumWithdrawalRate })),
         formatY = { pct(it, 1) },
@@ -305,11 +308,7 @@ private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> U
         1 -> name(chosen.single().id)
         else -> chosen.joinToString(" + ") { name(it.id) }
     }
-    Section(
-        "What if you had held more or less of $subject?",
-        "The chosen holdings rise together from 0% to 100% of the portfolio, and the others shrink together, " +
-            "each group keeping its own proportions. Your portfolio's figures above do not change. The dashed line marks your mix.",
-    )
+    Section("What if you had held more or less of $subject?", Help.mix)
     if (holdings.size >= 2) {
         val mask = holdings.map { it.id in chosenIds }
         // The last unchosen holding cannot be chosen too: something has to shrink. The floor of one
@@ -365,21 +364,22 @@ private fun Stand(a: Analysis) {
             "From the end of ${it.peakYear} to the end of ${it.troughYear}. " +
                 (it.recoveryYear?.let { r -> "It was back at its high by the end of $r, ${r - deepest.peakYear} years after the peak." } ?: "It had not recovered by ${a.years.last}.")
         } ?: "",
+        Help.falls,
     )
     val real = Drawdowns.growthPath(a.real)
     val nominal = Drawdowns.growthPath(a.nominal)
     val years = (0..a.real.size).map { (a.years.first - 1 + it).toDouble() }
-    Section("Growth of 1", "On a log scale, so equal slopes are equal rates of growth.")
+    Section("Growth of 1, after and before inflation", Help.growth)
     Chart(
         listOf(Line("After inflation", Palette.a, years.zip(real.toList())), Line("Before inflation", Palette.reference, years.zip(nominal.toList()), dashed = true)),
         formatY = { fmt(it, if (it < 10) 1 else 0) },
         logY = true,
     )
-    Section("How far below its high, each year", "After inflation.")
+    Section("How far below its high, each year", Help.underwater)
     var peak = 1.0
     val under = real.map { v -> peak = maxOf(peak, v); v / peak - 1.0 }
     Chart(listOf(Line("", Palette.negative, years.zip(under))), formatY = { pct(it, 0) }, zeroLine = true)
-    Section("The deepest falls", "")
+    Section("The deepest falls", Help.fallsTable)
     Table(
         listOf("Peak", "Trough", "Fall", "Recovered", "Years below the high"),
         a.episodes.take(6).map { e ->
@@ -398,7 +398,11 @@ private fun Tilt(oa: Analyzer.Outcome, ob: Analyzer.Outcome) {
     val years = maxOf(a0.years.first, b0.years.first)..minOf(a0.years.last, b0.years.last)
     if (years.first >= years.last) { Text("The two portfolios share no years.", color = Palette.negative); return }
     Column(Modifier.widthIn(max = 1100.dp)) {
-        Text("Both over ${years.first}–${years.last}, the years both cover.", style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Both over ${years.first}–${years.last}, the years both cover.", style = MaterialTheme.typography.bodyMedium)
+            HelpChip(Help.tilt)
+            HelpChip(Help.metrics)
+        }
         Spacer(Modifier.height(8.dp))
         val ra = a0.real.slice(years)
         val rb = b0.real.slice(years)
@@ -413,12 +417,12 @@ private fun Tilt(oa: Analyzer.Outcome, ob: Analyzer.Outcome) {
                 ma.indices.map { i -> listOf(ma[i].first, ma[i].second, mb.getOrNull(i)?.second ?: "") }
             },
         )
-        Section("Telltale: ${a0.spec.name} relative to ${b0.spec.name}", "The growth of A divided by the growth of B, after inflation. Rising means A is pulling ahead.")
+        Section("Telltale: ${a0.spec.name} relative to ${b0.spec.name}", Help.telltale)
         Chart(listOf(Line("", Palette.a, xs.zip(ga.indices.map { ga[it] / gb[it] }))), formatY = { fmt(it, 2) }, rules = listOf(Rule("even", 1.0)))
         val pa = narrow(a0, years).periods
         val pb = narrow(b0, years).periods
         if (pa.isNotEmpty() && pb.isNotEmpty()) {
-            Section("The most each retirement could have withdrawn", "By the year it started.")
+            Section("The most each retirement could have withdrawn, by the year it started", Help.tiltRetirements)
             Chart(
                 listOf(
                     Line("Portfolio ${a0.spec.name}", Palette.a, pa.map { it.startYear.toDouble() to it.maximumWithdrawalRate }),
@@ -442,17 +446,23 @@ private fun narrow(a: Analysis, years: IntRange): Analysis {
 }
 
 @Composable
-private fun Headline(big: String, small: String) {
-    Text(big, style = MaterialTheme.typography.headlineMedium, color = Palette.a, fontWeight = FontWeight.SemiBold)
+private fun Headline(big: String, small: String, help: HelpTopic) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(big, style = MaterialTheme.typography.headlineMedium, color = Palette.a, fontWeight = FontWeight.SemiBold)
+        HelpChip(help)
+    }
     if (small.isNotEmpty()) Text(small, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = 900.dp))
     Spacer(Modifier.height(8.dp))
 }
 
+/** A chart's or table's title, with the chip that opens its explanation. */
 @Composable
-private fun Section(title: String, note: String) {
+private fun Section(title: String, help: HelpTopic) {
     Spacer(Modifier.height(16.dp))
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        HelpChip(help)
+    }
     Spacer(Modifier.height(4.dp))
 }
 

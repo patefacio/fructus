@@ -33,6 +33,8 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            // Series and source descriptions read as plain JSON trees, the same on every target.
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)

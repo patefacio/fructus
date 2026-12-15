@@ -1,7 +1,9 @@
 package fructus.explorer
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import fructus.analysis.Backtest
 import fructus.analysis.Periods
 import fructus.analysis.Portfolio
@@ -79,6 +81,28 @@ class ExplorerTest {
     }
 
     @Test
+    fun `descriptions are read into words for the sources table`() {
+        assertEquals("Gold", Metadata.readable("COMMODITY_KIND_GOLD", "assetClass", "commodity", "kind"))
+        assertEquals("Permitted with attribution", Metadata.readable("REDISTRIBUTION_PERMITTED_WITH_ATTRIBUTION", "redistribution"))
+        assertEquals("Research portfolio", Metadata.readable("VEHICLE_RESEARCH_PORTFOLIO", "vehicle"))
+        val gold = SourceRows.row(library["damodaran-gold"]!!, library)
+        assertEquals("Nominal", gold.basis)
+        assertEquals("Index", gold.vehicle)
+        assertEquals("Total return", gold.measures)
+        assertEquals("Permitted with attribution", gold.terms)
+        assertTrue("Commodity: Gold" in gold.detail && "Region: Global" in gold.detail, gold.detail)
+        val five = SourceRows.row(library["us-treasury-5y"]!!, library).detail
+        assertTrue("Country: US" in five && "Maturity: Intermediate" in five && "Issuer: Government" in five, five)
+        assertTrue("histretSP, column \"Gold*\"" in gold.detail, gold.detail)
+        assertTrue("Credit: Data: Aswath Damodaran" in gold.detail, gold.detail)
+        // Every public series has a description and at least one known source.
+        for (r in SourceRows.of(library)) {
+            assertTrue(r.info.meta != null, "${r.info.id} has no description")
+            assertTrue(r.publisher.isNotEmpty(), "${r.info.id} names no known source")
+        }
+    }
+
+    @Test
     fun `each question renders`() {
         val out = File("explorer/build/screenshots").apply { mkdirs() }
         for (q in Question.entries) {
@@ -89,6 +113,24 @@ class ExplorerTest {
                 File(out, "${q.name.lowercase()}.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
             } finally {
                 scene.close()
+            }
+        }
+        // Every row's hover card as text, to read.
+        File(out, "sources-detail.txt").writeText(SourceRows.of(library).joinToString("\n\n==========\n\n") { it.info.title + "\n" + it.detail })
+        // A help modal, and the data sources open.
+        for ((name, content) in listOf<Pair<String, @androidx.compose.runtime.Composable () -> Unit>>(
+            "help-safemax" to { HelpDialog(Help.safemax) {} },
+            "help-metrics" to { HelpDialog(Help.metrics) {} },
+            "sources" to { SourceRows.Table(library, initiallyExpanded = true) },
+        )) {
+            val s = ImageComposeScene(1280, 1100, Density(1f)) {
+                androidx.compose.material3.MaterialTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(24.dp)) { content() } } }
+            }
+            try {
+                s.render(0)
+                File(out, "$name.png").writeBytes(s.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                s.close()
             }
         }
         // A three-holding mix whose weights fall short of 100%, to show the editor's warning and its fix.

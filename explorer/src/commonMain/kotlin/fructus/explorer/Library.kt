@@ -27,6 +27,8 @@ class SeriesInfo(
     val returns: ReturnSeries,
     val attribution: String,
     val local: Boolean,
+    /** Everything its description records, for the data sources table; null when it could not be read. */
+    val meta: SeriesMeta? = null,
 )
 
 /**
@@ -34,7 +36,7 @@ class SeriesInfo(
  * series' CSV and description, then its source's attribution. The first folder that has a series
  * wins, so the public copy is used when both have it.
  */
-class Library(val series: List<SeriesInfo>) {
+class Library(val series: List<SeriesInfo>, val sources: Map<String, SourceMeta> = emptyMap()) {
     private val byId = series.associateBy { it.id }
 
     operator fun get(id: String): SeriesInfo? = byId[id]
@@ -58,6 +60,7 @@ class Library(val series: List<SeriesInfo>) {
             val seen = HashSet<String>()
             val out = mutableListOf<SeriesInfo>()
             val attributions = HashMap<String, String>()
+            val sources = HashMap<String, SourceMeta>()
             for ((index, folder) in folders.withIndex()) {
                 val catalog = source.text("$folder/catalog.json") ?: continue
                 for (m in Regex(""""id":\s*"([^"]+)",\s*"title":\s*"((?:[^"\\]|\\.)*)"""").findAll(catalog)) {
@@ -67,17 +70,18 @@ class Library(val series: List<SeriesInfo>) {
                     val json = source.text("$folder/series/$id.json").orEmpty()
                     val returns = runCatching { parse(csv) }.getOrNull() ?: continue
                     val sourceId = Regex(""""sourceId":\s*"([^"]+)"""").find(json)?.groupValues?.get(1)
+                    val meta = Metadata.series(json)
+                    // Every source the series draws on is read once, for the sources table.
+                    for (sid in meta?.segments.orEmpty().map { it.sourceId }.filter { it.isNotEmpty() } + listOfNotNull(sourceId)) {
+                        if (sid !in sources) source.text("$folder/sources/$sid.json")?.let(Metadata::source)?.let { sources[sid] = it }
+                    }
                     val attribution = sourceId?.let { sid ->
-                        attributions.getOrPut(sid) {
-                            source.text("$folder/sources/$sid.json")
-                                ?.let { Regex(""""attribution":\s*"((?:[^"\\]|\\.)*)"""").find(it)?.groupValues?.get(1) }
-                                ?.let(::unescape) ?: sid
-                        }
+                        attributions.getOrPut(sid) { sources[sid]?.attribution?.takeIf { it.isNotEmpty() } ?: sid }
                     }.orEmpty()
-                    out += SeriesInfo(id, unescape(m.groupValues[2]), kindOf(json), returns, attribution, local = index > 0)
+                    out += SeriesInfo(id, unescape(m.groupValues[2]), kindOf(json), returns, attribution, local = index > 0, meta = meta)
                 }
             }
-            return Library(out)
+            return Library(out, sources)
         }
 
         private fun parse(csv: String): ReturnSeries {
