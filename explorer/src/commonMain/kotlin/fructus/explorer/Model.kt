@@ -13,17 +13,26 @@ import fructus.analysis.DrawdownEpisode
 import fructus.analysis.Withdrawals
 import fructus.analysis.commonYears
 
-/** One row of the portfolio editor: a series, its share in percent, its yearly cost in percent, and whether it counts as stocks in the stock-share sweep. */
-data class Holding(val id: String, val percent: Double, val expenseRatioPercent: Double = 0.0, val stocks: Boolean)
+/** One row of the portfolio editor: a series, its share in percent and its yearly cost in percent. */
+data class Holding(val id: String, val percent: Double, val expenseRatioPercent: Double = 0.0)
 
-/** A portfolio as the user wrote it. */
-data class PortfolioSpec(val name: String, val holdings: List<Holding>, val rebalancing: Rebalancing = Rebalancing.ANNUAL)
+/**
+ * A portfolio as the user wrote it. [scaled] names the series the mix chart scales up: they rise
+ * together from 0% to 100% of the portfolio while the rest shrink together. It is a question about
+ * the chart, not a property of a holding, so it lives here and is chosen beside that chart.
+ */
+data class PortfolioSpec(
+    val name: String,
+    val holdings: List<Holding>,
+    val rebalancing: Rebalancing = Rebalancing.ANNUAL,
+    val scaled: Set<String> = emptySet(),
+)
 
 /** The settings shared by every question. */
 data class Settings(val periodYears: Int = 30, val timing: FlowTiming = FlowTiming.START_OF_YEAR, val fromYear: Int? = null, val toYear: Int? = null)
 
-/** One point of the stock-share sweep. */
-data class SweepPoint(val stockPercent: Int, val safemax: Double, val fifthPercentile: Double, val median: Double)
+/** One point of the mix sweep: the share in the scaled holdings, and what it would have allowed. */
+data class SweepPoint(val scaledPercent: Int, val safemax: Double, val fifthPercentile: Double, val median: Double)
 
 /** Everything the four questions show for one portfolio. */
 class Analysis(
@@ -37,7 +46,7 @@ class Analysis(
     val periods: List<PeriodResult>,
     val episodes: List<DrawdownEpisode>,
     val sweep: List<SweepPoint>?,
-    val currentStockPercent: Int?,
+    val currentScaledPercent: Int?,
 ) {
     val safemax: PeriodResult? get() = periods.minByOrNull { it.maximumWithdrawalRate }
 
@@ -71,12 +80,13 @@ object Analyzer {
         val nominal = Backtest.returns(portfolio, series, years)
         val real = nominal.real(inflation.returns)
         val periods = Periods.all(real, settings.periodYears, settings.timing)
-        val stocks = holdings.filter { it.stocks }
-        val others = holdings.filterNot { it.stocks }
-        val sweep = if (stocks.isEmpty() || others.isEmpty() || periods.isEmpty()) null else (0..100 step 10).map { share ->
+        val up = holdings.filter { it.id in spec.scaled }
+        val down = holdings.filterNot { it.id in spec.scaled }
+        val sweep = if (up.isEmpty() || down.isEmpty() || periods.isEmpty()) null else (0..100 step 10).map { share ->
             val reweighted = holdings.map { h ->
-                val groupTotal = (if (h.stocks) stocks else others).sumOf { it.percent }
-                val groupShare = if (h.stocks) share.toDouble() else 100.0 - share
+                val isUp = h.id in spec.scaled
+                val groupTotal = (if (isUp) up else down).sumOf { it.percent }
+                val groupShare = if (isUp) share.toDouble() else 100.0 - share
                 h.copy(percent = h.percent / groupTotal * groupShare)
             }.filter { it.percent > 0.0 }
             val p = Periods.all(Backtest.returns(portfolioOf(reweighted, spec.rebalancing), series, years).real(inflation.returns), settings.periodYears, settings.timing)
@@ -85,7 +95,7 @@ object Analyzer {
         return Ok(
             Analysis(
                 spec, years, inflation.id, riskFree?.id, nominal, real, riskFree?.returns?.slice(years), periods,
-                Drawdowns.episodes(real), sweep, stocks.sumOf { it.percent }.toInt().takeIf { sweep != null },
+                Drawdowns.episodes(real), sweep, up.sumOf { it.percent }.toInt().takeIf { sweep != null },
             ),
         )
     }

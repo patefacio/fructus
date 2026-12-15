@@ -32,20 +32,20 @@ class ExplorerTest {
 
     @Test
     fun `the explorer's SAFEMAX is the analysis module's`() {
-        val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 50.0, stocks = true), Holding("us-treasury-5y", 50.0, stocks = false)))
+        val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 50.0), Holding("us-treasury-5y", 50.0)), scaled = setOf("damodaran-sp500"))
         val a = (Analyzer.analyze(spec, Settings(), library) as Analyzer.Ok).analysis
         val series = mapOf("damodaran-sp500" to library["damodaran-sp500"]!!.returns, "us-treasury-5y" to library["us-treasury-5y"]!!.returns)
         val direct = Periods.safemax(Periods.all(Backtest.returns(Portfolio(mapOf("damodaran-sp500" to 0.5, "us-treasury-5y" to 0.5)), series).real(library["us-cpi-u"]!!.returns), 30))
         assertEquals(direct.maximumWithdrawalRate, a.safemax!!.maximumWithdrawalRate, 1e-15)
         assertEquals(1966, a.safemax!!.startYear)
-        assertEquals(50, a.currentStockPercent)
+        assertEquals(50, a.currentScaledPercent)
         assertEquals(11, a.sweep!!.size)
-        assertEquals(a.safemax!!.maximumWithdrawalRate, a.sweep!!.first { it.stockPercent == 50 }.safemax, 1e-12)
+        assertEquals(a.safemax!!.maximumWithdrawalRate, a.sweep!!.first { it.scaledPercent == 50 }.safemax, 1e-12)
     }
 
     @Test
     fun `weights that do not add up say so`() {
-        val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 50.0, stocks = true)))
+        val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 50.0)))
         assertEquals(Analyzer.Problem("The weights add up to 50.0%, not 100%."), Analyzer.analyze(spec, Settings(), library))
     }
 

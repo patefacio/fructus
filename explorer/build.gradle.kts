@@ -26,6 +26,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":analysis"))
+            // Tutilis's own controls and theme (MIT, Maven Central), so the explorer looks like Tutilis.
+            implementation("com.plusauri:ui-kit:0.7.0")
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)

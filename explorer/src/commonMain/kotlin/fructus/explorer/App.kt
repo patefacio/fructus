@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import fructus.analysis.Drawdowns
 import fructus.analysis.FlowTiming
 import fructus.analysis.Rebalancing
+import plusauri.ui.CompactFilterChip
 
 /** The four questions. The fourth, the efficient frontier, is still to come. */
 enum class Question(val title: String) {
@@ -101,7 +101,7 @@ private fun Explorer(library: Library, initialQuestion: Question) {
             Question.SPEND -> {
                 PortfolioEditor(a, library) { a = it }
                 Spacer(Modifier.height(16.dp))
-                Outcome(resultA) { Spend(it, settings) }
+                Outcome(resultA) { Spend(it, settings, library) { scaled -> a = a.copy(scaled = scaled) } }
             }
             Question.STAND -> {
                 PortfolioEditor(a, library) { a = it }
@@ -129,9 +129,9 @@ private fun defaultPortfolio(library: Library, tilted: Boolean): PortfolioSpec {
     val bonds = pick("damodaran-us-treasury-10y", "us-treasury-10y", kind = Kind.BONDS)
     val small = library["damodaran-us-small-cap"]
     return if (tilted && small != null) {
-        PortfolioSpec("Tilted", listOf(Holding(stocks.id, 45.0, stocks = true), Holding(small.id, 15.0, stocks = true), Holding(bonds.id, 40.0, stocks = false)))
+        PortfolioSpec("Tilted", listOf(Holding(stocks.id, 45.0), Holding(small.id, 15.0), Holding(bonds.id, 40.0)), scaled = setOf(stocks.id, small.id))
     } else {
-        PortfolioSpec(if (tilted) "B" else "60/40", listOf(Holding(stocks.id, 60.0, stocks = true), Holding(bonds.id, 40.0, stocks = false)))
+        PortfolioSpec(if (tilted) "B" else "60/40", listOf(Holding(stocks.id, 60.0), Holding(bonds.id, 40.0)), scaled = setOf(stocks.id))
     }
 }
 
@@ -183,14 +183,18 @@ private fun PortfolioEditor(spec: PortfolioSpec, library: Library, accent: Color
             // A row is keyed by its position and series, so retyping one field never resets another.
             androidx.compose.runtime.key(i, h.id) {
                 HoldingRow(h, library,
-                    onChange = { nh -> onChange(spec.copy(holdings = spec.holdings.toMutableList().also { it[i] = nh })) },
-                    onRemove = { onChange(spec.copy(holdings = spec.holdings.filterIndexed { j, _ -> j != i })) },
+                    onChange = { nh ->
+                        // A new series takes the place of the old one in the mix chart's choice: in it if it is stocks.
+                        val scaled = if (nh.id == h.id) spec.scaled else spec.scaled - h.id + listOfNotNull(nh.id.takeIf { library[it]?.kind == Kind.STOCKS })
+                        onChange(spec.copy(holdings = spec.holdings.toMutableList().also { it[i] = nh }, scaled = scaled))
+                    },
+                    onRemove = { onChange(spec.copy(holdings = spec.holdings.filterIndexed { j, _ -> j != i }, scaled = spec.scaled - h.id)) },
                 )
             }
         }
         TextButton(onClick = {
             val unused = library.holdable.firstOrNull { s -> spec.holdings.none { it.id == s.id } } ?: return@TextButton
-            onChange(spec.copy(holdings = spec.holdings + Holding(unused.id, 0.0, stocks = unused.kind == Kind.STOCKS)))
+            onChange(spec.copy(holdings = spec.holdings + Holding(unused.id, 0.0), scaled = spec.scaled + listOfNotNull(unused.id.takeIf { unused.kind == Kind.STOCKS })))
         }) { Text("+ Add a holding") }
     }
 }
@@ -212,7 +216,7 @@ private fun HoldingRow(h: Holding, library: Library, onChange: (Holding) -> Unit
                     for (s in group) {
                         DropdownMenuItem(
                             text = { Text("${s.title}  ${s.returns.firstYear}–${s.returns.lastYear}${if (s.local) "  (your data)" else ""}") },
-                            onClick = { open = false; onChange(h.copy(id = s.id, stocks = s.kind == Kind.STOCKS)) },
+                            onClick = { open = false; onChange(h.copy(id = s.id)) },
                         )
                     }
                 }
@@ -220,8 +224,6 @@ private fun HoldingRow(h: Holding, library: Library, onChange: (Holding) -> Unit
         }
         NumberField("Weight %", h.percent, Modifier.width(100.dp)) { onChange(h.copy(percent = it ?: 0.0)) }
         NumberField("Cost %", h.expenseRatioPercent.takeIf { it != 0.0 }, Modifier.width(100.dp)) { onChange(h.copy(expenseRatioPercent = (it ?: 0.0).coerceIn(0.0, 20.0))) }
-        Checkbox(checked = h.stocks, onCheckedChange = { onChange(h.copy(stocks = it)) })
-        Text("stocks", style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = onRemove) { Text("Remove") }
     }
 }
@@ -235,7 +237,7 @@ private fun Outcome(outcome: Analyzer.Outcome, content: @Composable (Analysis) -
 }
 
 @Composable
-private fun Spend(a: Analysis, settings: Settings) {
+private fun Spend(a: Analysis, settings: Settings, library: Library, onScaled: (Set<String>) -> Unit) {
     val worst = a.safemax
     if (worst == null) {
         Text("The years ${a.years.first}–${a.years.last} are fewer than ${settings.periodYears}: shorten the retirement or widen the years.")
@@ -247,25 +249,61 @@ private fun Spend(a: Analysis, settings: Settings) {
             "starting ${a.periods.first().startYear}–${a.periods.last().startYear}. The worst began in ${worst.startYear}. " +
             "In 95% of those retirements ${pct(a.withdrawalPercentile(0.05)!!)} would have lasted, and in half of them ${pct(a.withdrawalPercentile(0.5)!!)}.",
     )
-    a.sweep?.let { sweep ->
-        Section("SAFEMAX by the share in stocks", "The same holdings, with the stocks and the rest scaled together. The dashed line marks your mix.")
-        Chart(
-            listOf(
-                Line("SAFEMAX (worst retirement)", Palette.a, sweep.map { it.stockPercent.toDouble() to it.safemax }),
-                Line("5th percentile", Palette.c, sweep.map { it.stockPercent.toDouble() to it.fifthPercentile }, dashed = true),
-                Line("Median", Palette.b, sweep.map { it.stockPercent.toDouble() to it.median }),
-            ),
-            formatY = { pct(it, 1) },
-            formatX = { "${it.toInt()}%" },
-            marker = a.currentStockPercent?.toDouble(),
-        )
-    } ?: Text("Tick at least one holding as stocks, and leave at least one unticked, to see SAFEMAX by the share in stocks.", style = MaterialTheme.typography.bodySmall)
+    MixChart(a, library, onScaled)
     Section("Every retirement by the year it started", "The most each could have withdrawn. The red line is SAFEMAX.")
     Chart(
         listOf(Line("", Palette.a, a.periods.map { it.startYear.toDouble() to it.maximumWithdrawalRate })),
         formatY = { pct(it, 1) },
         bars = true,
         rules = listOf(Rule("SAFEMAX ${pct(worst.maximumWithdrawalRate)}", worst.maximumWithdrawalRate, Palette.negative)),
+    )
+}
+
+/**
+ * What if the mix had leaned more or less on some of the holdings? The choice of which ones sits on
+ * the chart, because it changes only this chart: the portfolio's own figures do not depend on it.
+ */
+@Composable
+private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> Unit) {
+    val holdings = a.spec.holdings.filter { it.percent != 0.0 }
+    val chosen = holdings.filter { it.id in a.spec.scaled }
+    fun name(id: String) = library[id]?.title ?: id
+    val subject = when (chosen.size) {
+        0 -> "the holdings you choose"
+        1 -> name(chosen.single().id)
+        else -> chosen.joinToString(" + ") { name(it.id) }
+    }
+    Section(
+        "What if you had held more or less of $subject?",
+        "The chosen holdings rise together from 0% to 100% of the portfolio, and the others shrink together, " +
+            "each group keeping its own proportions. Your portfolio's figures above do not change. The dashed line marks your mix.",
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Scale up", style = MaterialTheme.typography.bodyMedium)
+        for (h in holdings) {
+            val on = h.id in a.spec.scaled
+            CompactFilterChip(
+                selected = on,
+                onClick = { onScaled(if (on) a.spec.scaled - h.id else a.spec.scaled + h.id) },
+                label = { Text(name(h.id), maxLines = 1) },
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    a.sweep?.let { sweep ->
+        Chart(
+            listOf(
+                Line("SAFEMAX (worst retirement)", Palette.a, sweep.map { it.scaledPercent.toDouble() to it.safemax }),
+                Line("5th percentile", Palette.c, sweep.map { it.scaledPercent.toDouble() to it.fifthPercentile }, dashed = true),
+                Line("Median", Palette.b, sweep.map { it.scaledPercent.toDouble() to it.median }),
+            ),
+            formatY = { pct(it, 1) },
+            formatX = { "${it.toInt()}%" },
+            marker = a.currentScaledPercent?.toDouble(),
+        )
+    } ?: Text(
+        "Choose at least one holding to scale up, and leave at least one unchosen.",
+        style = MaterialTheme.typography.bodySmall,
     )
 }
 
