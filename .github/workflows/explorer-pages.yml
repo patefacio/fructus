@@ -1,0 +1,60 @@
+# Publishes the explorer to GitHub Pages: https://patefacio.github.io/fructus/
+#
+# Only on purpose: pushing a tag named explorer-v* (for example explorer-v0.1.0), or starting the
+# workflow by hand. A push to main publishes nothing, so a page change is seen locally first.
+name: Explorer on GitHub Pages
+
+on:
+  push:
+    tags: ["explorer-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test
+        run: ./gradlew :core:jvmTest :analysis:jvmTest :explorer:jvmTest
+      - name: Build the web page
+        run: ./gradlew :explorer:wasmJsBrowserDistribution
+      - name: Only public data goes out
+        # Every data file in the page must be one this repository already publishes under data/.
+        # Restricted series live in ~/.fructus on a desktop and never reach a build here, but the
+        # page is public, so check rather than trust.
+        run: |
+          dist=explorer/build/dist/wasmJs/productionExecutable
+          cd "$dist/data"
+          bad=0
+          while IFS= read -r f; do
+            if ! cmp -s "$f" "$GITHUB_WORKSPACE/data/$f"; then echo "::error::$f is not in data/"; bad=1; fi
+          done < <(find . -type f | sed 's|^\./||')
+          exit $bad
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: explorer/build/dist/wasmJs/productionExecutable
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
