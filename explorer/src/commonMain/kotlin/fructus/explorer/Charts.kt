@@ -32,8 +32,25 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
+import plusauri.ui.ChartTipCopyLatchMs
+import plusauri.ui.ClosingJudgeMinPx
 import plusauri.ui.CopyableTooltipBody
+import plusauri.ui.TipGap
+import plusauri.ui.TipPlacement
 import plusauri.ui.TooltipCard
+import plusauri.ui.isClosingOn
+import plusauri.ui.tipCardOffset
+import plusauri.ui.tipFrozenFill
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
@@ -118,9 +135,11 @@ fun Chart(
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF555555))
     val mapping = remember { ChartMapping() }
-    var pointer by remember { mutableStateOf<Offset?>(null) }
+    val scope = rememberCoroutineScope()
+    val tip = remember { ChartHover(scope) }
+    val points by rememberUpdatedState(hover)
     val radius = with(LocalDensity.current) { 10.dp.toPx() }
-    val hovered = pointer?.let { mapping.nearest(hover, it, radius) }
+    val hovered = tip.target
     Column(modifier) {
       // Above the legend, so a card that runs past the chart's foot is not drawn under it.
       Box(
@@ -129,7 +148,8 @@ fun Chart(
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent()
-                        pointer = if (e.type == PointerEventType.Exit) null else e.changes.firstOrNull()?.position
+                        val at = e.changes.firstOrNull()?.position
+                        if (e.type == PointerEventType.Exit || at == null) tip.exit() else tip.move(at, mapping.nearest(points, at, radius))
                     }
                 }
             },
@@ -221,8 +241,8 @@ fun Chart(
                 drawCircle(Color(0xFF222222), 7.dp.toPx(), Offset(x(hp.x), y(hp.y)), style = Stroke(width = 1.5.dp.toPx()))
             }
         }
-        val at = pointer
-        if (hovered != null && at != null) HoverCard(hovered, at)
+        val at = tip.pointer
+        if (hovered != null && at != null) HoverCard(hovered, at, tip)
       }
         if (lines.size > 1 || lines.any { it.label.isNotEmpty() }) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 56.dp)) {
@@ -238,19 +258,80 @@ fun Chart(
     }
 }
 
-/** The hovered point's card, beside the pointer: to its right, or to its left near the right edge. */
+/**
+ * The kit's protocol for a card drawn over a canvas (see [ChartTipCopyLatchMs]). The card follows
+ * the pointer from point to point. Held on one point for the latch time, it latches: it stops
+ * following, repaints in the frozen fill, and stays while the pointer travels toward it
+ * ([isClosingOn]), so the reader can reach it, select its text or press copy. A move away from it
+ * releases it and the hover carries on from wherever the pointer is.
+ */
+private class ChartHover(private val scope: CoroutineScope) {
+    /** Where the card is placed from: the pointer, frozen while latched. */
+    var pointer by mutableStateOf<Offset?>(null)
+        private set
+    var target by mutableStateOf<HoverPoint?>(null)
+        private set
+    var latched by mutableStateOf(false)
+        private set
+
+    /** The card's rectangle in the chart's pixels, as last placed. */
+    var card: Rect? = null
+    private var judgeFrom: Offset? = null
+    private var dwell: Job? = null
+
+    fun move(at: Offset, found: HoverPoint?) {
+        if (latched) {
+            val c = card
+            val from = judgeFrom ?: at
+            val moved = (at - from).getDistance()
+            if (c != null && (c.contains(at) || moved < ClosingJudgeMinPx || isClosingOn(from, at, c))) {
+                if (moved >= ClosingJudgeMinPx) judgeFrom = at
+                return
+            }
+            latched = false
+        }
+        pointer = at
+        if (found !== target) {
+            target = found
+            dwell?.cancel()
+            if (found != null) dwell = scope.launch {
+                delay(ChartTipCopyLatchMs)
+                judgeFrom = pointer
+                latched = true
+            }
+        }
+    }
+
+    fun exit() {
+        dwell?.cancel()
+        latched = false
+        target = null
+        pointer = null
+        card = null
+    }
+}
+
+/** The hovered point's card, placed as the kit places a canvas card that follows the pointer. */
 @Composable
-private fun BoxScope.HoverCard(p: HoverPoint, at: Offset) {
+private fun BoxScope.HoverCard(p: HoverPoint, at: Offset, tip: ChartHover) {
     Layout(
-        content = { TooltipCard(frosted = true, maxWidth = 300.dp) { CopyableTooltipBody(p.title, remember(p) { p.detail() }, accent = p.accent) } },
+        content = {
+            TooltipCard(
+                frosted = true,
+                frostedTint = if (tip.latched) tipFrozenFill(Color.White) else null,
+                frostedAlpha = if (tip.latched) 1f else null,
+                maxWidth = 300.dp,
+                selectable = true,
+            ) { CopyableTooltipBody(p.title, remember(p) { p.detail() }, accent = p.accent) }
+        },
         modifier = Modifier.matchParentSize(),
     ) { measurables, constraints ->
         val card = measurables.first().measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
-            val gap = 14.dp.roundToPx()
-            val x = if (at.x + gap + card.width <= constraints.maxWidth) at.x.toInt() + gap else (at.x.toInt() - gap - card.width).coerceAtLeast(0)
-            val y = (at.y.toInt() + gap).coerceAtMost(constraints.maxHeight - card.height).coerceAtLeast(0)
-            card.place(x, y)
+            val bounds = IntSize(constraints.maxWidth, constraints.maxHeight)
+            val offset = tipCardOffset(TipPlacement.FollowsPointer, IntRect(IntOffset.Zero, bounds), at, IntSize(card.width, card.height), bounds, TipGap.roundToPx(), edgePadPx = 4)
+            tip.card = Rect(offset.x.toFloat(), offset.y.toFloat(), (offset.x + card.width).toFloat(), (offset.y + card.height).toFloat())
+            card.place(offset.x, offset.y)
         }
     }
 }

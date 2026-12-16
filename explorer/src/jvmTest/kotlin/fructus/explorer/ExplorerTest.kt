@@ -19,6 +19,8 @@ import kotlin.test.assertTrue
  * so the test reads the same on every machine), checks the numbers it shows against the analysis
  * module, and renders each question to `explorer/build/screenshots/` to look at.
  */
+private val ChartTipLatchForTest = plusauri.ui.ChartTipCopyLatchMs
+
 class ExplorerTest {
     private val library = runBlocking { Library.load(FileSource, listOf(File("data").absolutePath)) }
 
@@ -204,6 +206,14 @@ class ExplorerTest {
             scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(323f, 124f))
             scene.render(500_000_000)
             File(out, "chart-hover.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            // Held past the latch time, the card freezes; a move toward it (where the
+            // card sits: up and left here, as there is no room on the right) keeps it in place. The
+            // pointer ends 18 px from the dot, outside its hover radius, so a card still there is latched.
+            Thread.sleep(ChartTipLatchForTest + 200)
+            scene.render(1_500_000_000)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(306f, 117f))
+            scene.render(2_000_000_000)
+            File(out, "chart-hover-latched.png").writeBytes(scene.render(2_500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
         } finally {
             scene.close()
         }
