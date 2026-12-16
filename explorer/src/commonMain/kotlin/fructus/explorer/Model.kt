@@ -149,8 +149,8 @@ object Analyzer {
 /** A figure for one metric, in the comparison table. */
 fun metrics(a: Analysis): List<Pair<String, String>> = buildList {
     add("Years" to "${a.years.first}–${a.years.last}")
-    add("Growth rate per year, real" to pct(Metrics.cagr(a.real)))
-    add("Growth rate per year, nominal" to pct(Metrics.cagr(a.nominal)))
+    add("Growth rate per year, real, geometric mean" to pct(Metrics.cagr(a.real)))
+    add("Growth rate per year, nominal, geometric mean" to pct(Metrics.cagr(a.nominal)))
     add("Standard deviation" to pct(Metrics.stdDev(a.nominal)))
     add("Deepest drawdown, real" to pct(Metrics.maxDrawdown(a.real)))
     add("Ulcer index, real" to pct(Metrics.ulcerIndex(a.real)))

@@ -9,20 +9,29 @@ import fructus.analysis.Portfolio
 import fructus.analysis.ReturnSeries
 
 /** What the frontier counts as reward: the vertical axis. */
-enum class Reward(val label: String) {
-    GROWTH("Growth after inflation"),
-    SAFEMAX("SAFEMAX");
+enum class Reward(
+    val label: String,
+    /** The figure's name in a column title: "geometric mean", "SAFEMAX". */
+    val short: String,
+) {
+    /** The geometric mean of the yearly returns after inflation: compound growth, not the plain (arithmetic) average year. */
+    GROWTH("Growth after inflation, geometric mean", "geometric mean"),
+    SAFEMAX("SAFEMAX", "SAFEMAX");
 
-    /** What a mix did, as the end of a sentence: "grew 5.76% a year after inflation". */
+    /** What a mix did, as the end of a sentence: "grew 5.76% a year after inflation (geometric mean)". */
     fun did(value: Double): String = when (this) {
-        GROWTH -> "grew ${pct(value)} a year after inflation"
+        GROWTH -> "grew ${pct(value)} a year after inflation (geometric mean)"
         SAFEMAX -> "could have paid a SAFEMAX of ${pct(value)}"
     }
 }
 
+/** Reward for each unit of risk: the [Target.PER_RISK] ratio, written to three places ("0.452"). */
+fun perRisk(p: FrontierPoint): String = if (p.risk > 0.0) fmt(p.reward / p.risk, 3) else "—"
+
 /** What the frontier counts as risk: the horizontal axis. Every measure is positive, larger is riskier. */
 enum class Risk(val label: String, val phrase: String) {
-    SWINGS("Ups and downs", "ups and downs"),
+    /** The sample standard deviation of the yearly returns after inflation. */
+    SWINGS("Ups and downs", "ups and downs (standard deviation)"),
     DEEPEST("Deepest fall", "deepest fall"),
     ULCER("Ulcer index", "Ulcer index"),
 }
@@ -42,7 +51,7 @@ class Growth(
 /** Which mix the table of years calls the best. */
 enum class Target(val label: String, val title: String, val tip: String) {
     AT_YOUR_RISK("At your risk", "Best at your risk", "The most reward with no more risk than your mix."),
-    PER_RISK("Per unit of risk", "Best per unit of risk", "The most reward for each unit of risk: the mix an optimizer usually recommends."),
+    PER_RISK("Per unit of risk", "Best per unit of risk", "The most reward for each unit of risk (reward ÷ risk): the mix an optimizer usually recommends."),
     MOST("Most reward", "Most reward", "The most reward, whatever the risk.");
 
     /** How this target ranks a mix, and which mixes it may choose, given yours. */

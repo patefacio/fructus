@@ -232,8 +232,8 @@ object Help {
                 listOf("Figure", "What it measures"),
                 listOf(
                     listOf("Years", "The span both portfolios are measured over."),
-                    listOf("Growth rate per year, real", "The steady yearly rate that would have grown the same amount, after inflation (the compound annual growth rate)."),
-                    listOf("Growth rate per year, nominal", "The same, before inflation."),
+                    listOf("Growth rate per year, real, geometric mean", "The steady yearly rate that would have grown the same amount, after inflation: the geometric mean of the yearly returns, also called the compound annual growth rate. It is lower than the arithmetic mean (the plain average year) by roughly half the variance."),
+                    listOf("Growth rate per year, nominal, geometric mean", "The same, before inflation."),
                     listOf("Standard deviation", "How much the yearly returns varied around their average: the usual measure of volatility."),
                     listOf("Deepest drawdown, real", "The largest fall from a year-end high to a later low, after inflation."),
                     listOf("Ulcer index, real", "The typical depth of time spent below a previous high: the root mean square of every year's distance below its high. It counts both how deep falls were and how long they lasted."),
@@ -287,9 +287,10 @@ object Help {
             HelpBlock.Grid(
                 listOf("Choice", "What it measures"),
                 listOf(
-                    listOf("Growth after inflation", "The steady yearly rate that would have grown the same amount, after inflation, over the whole span."),
+                    listOf("Growth after inflation, geometric mean", "The steady yearly rate that would have grown the same amount, after inflation, over the whole span: the geometric mean of the yearly returns, or compound annual growth rate. The arithmetic mean, the plain average year, is higher by roughly half the variance (the square of the standard deviation), because swings cost compound growth: down 20% then up 20% averages 0% but leaves you 4% poorer. Hover cards show both."),
                     listOf("SAFEMAX", "The highest withdrawal rate that lasted every retirement of the chosen length in the span. It needs a span at least one retirement long."),
-                    listOf("Ups and downs", "The standard deviation of the yearly returns after inflation: how far a typical year strayed from the average. The usual measure on a frontier."),
+                    listOf("Ups and downs", "The sample standard deviation of the yearly returns after inflation: how far a typical year strayed from the arithmetic mean. The usual measure on a frontier."),
+                    listOf("Per unit of risk", "Reward divided by risk, such as 5.11% ÷ 11.30% = 0.452: the reward for each point of risk. With growth and ups and downs it is like a Sharpe ratio measured from 0% after inflation, but with the geometric mean on top, so swings count against a mix twice: once in its compound growth and once in the divisor. A Sharpe ratio uses the arithmetic mean. With growth and the deepest fall it is the Calmar ratio."),
                     listOf("Deepest fall", "The largest fall from a year-end high to a later low, after inflation."),
                     listOf("Ulcer index", "The root mean square of every year's distance below its previous high. It counts both how deep falls were and how long they lasted."),
                 ),

@@ -100,11 +100,12 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
             append(FrontierModel.describe(p.weights, f.ids, library, separator = "\n"))
             append("\n\n")
             if (f.reward == Reward.SAFEMAX) append("SAFEMAX: ${pct(p.reward)}\n")
-            append("Growth after inflation: ${pct(g.real)} a year\n")
-            append("Growth before inflation: ${pct(g.nominal)} a year\n")
-            append("Inflation: ${pct(g.inflation)} a year\n")
-            append("Average year after inflation: ${pct(g.averageReal)}\n")
-            append("${f.risk.label}: ${pct(p.risk)}")
+            append("Growth after inflation, geometric mean: ${pct(g.real)} a year\n")
+            append("Growth before inflation, geometric mean: ${pct(g.nominal)} a year\n")
+            append("Inflation, geometric mean: ${pct(g.inflation)} a year\n")
+            append("Average year after inflation, arithmetic mean: ${pct(g.averageReal)}\n")
+            append("${f.risk.phrase.replaceFirstChar { it.uppercase() }}: ${pct(p.risk)}\n")
+            append("${f.reward.short.replaceFirstChar { it.uppercase() }} per unit of risk: ${perRisk(p)}")
         }
     }
     val hover = buildList {
@@ -131,7 +132,7 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
                 Dot("Your mix", f.yours.risk, f.yours.reward, Color(0xFF222222), large = true),
             ),
     )
-    Text("Across: ${f.risk.label.lowercase()}, after inflation. Up: ${f.reward.label.lowercase().replace("safemax", "SAFEMAX")}. Point at any dot to see its mix.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 56.dp))
+    Text("Across: ${f.risk.phrase}, after inflation. Up: ${f.reward.label.replaceFirstChar { it.lowercase() }.replace("sAFEMAX", "SAFEMAX")}. Point at any dot to see its mix.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 56.dp))
 
     Section("The best mix, by which years you look at", Help.frontierSwing)
     LabeledField("Best") { PickOne(Target.entries.map { it.label }, target.ordinal, Target.entries.map { it.tip }) { onTarget(Target.entries[it]) } }
@@ -145,20 +146,36 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
             }
         }
     }
-    Column(Modifier.widthIn(max = 1000.dp)) {
-        Row {
-            listOf("Years" to 2.2f, "Your mix" to 1f, target.title to 1f, "The best mix" to 3.6f).forEach { (h, w) ->
-                Text(h, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(w).padding(4.dp))
+    // Each mix by both figures, its reward and its reward per unit of risk, so yours compares like
+    // for like with the best. The figure the chosen best ranks on is bold.
+    val ranksOnRatio = target == Target.PER_RISK
+    val rewardTitle = f.reward.short
+    Column(Modifier.widthIn(max = 1100.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            listOf(
+                Triple("Years", 1.9f, false),
+                Triple("Yours, $rewardTitle", 1f, !ranksOnRatio),
+                Triple("Yours, per unit of risk", 1f, ranksOnRatio),
+                // The Best choice above names which best these are.
+                Triple("Best, $rewardTitle", 1.1f, !ranksOnRatio),
+                Triple("Best, per unit of risk", 1.1f, ranksOnRatio),
+                Triple("The best mix", 3.2f, false),
+            ).forEach { (h, w, ranked) ->
+                Text(h, fontWeight = FontWeight.SemiBold, color = if (ranked) Palette.a else Color.Unspecified, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(w).padding(4.dp))
             }
         }
         HorizontalDivider()
         for (row in f.windows) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.label, modifier = Modifier.weight(2.2f).padding(4.dp))
-                Text(pct(row.yours.reward), modifier = Modifier.weight(1f).padding(4.dp))
                 val rowBest = row.best(target)
-                Text(rowBest?.let { pct(it.reward) } ?: "—", modifier = Modifier.weight(1f).padding(4.dp))
-                Column(Modifier.weight(3.6f).padding(4.dp)) {
+                @Composable fun cell(text: String, w: Float, ranked: Boolean) =
+                    Text(text, fontWeight = if (ranked) FontWeight.SemiBold else null, modifier = Modifier.weight(w).padding(4.dp))
+                cell(row.label, 1.9f, false)
+                cell(pct(row.yours.reward), 1f, !ranksOnRatio)
+                cell(perRisk(row.yours), 1f, ranksOnRatio)
+                cell(rowBest?.let { pct(it.reward) } ?: "—", 1.1f, !ranksOnRatio)
+                cell(rowBest?.let { perRisk(it) } ?: "—", 1.1f, ranksOnRatio)
+                Column(Modifier.weight(3.2f).padding(4.dp)) {
                     rowBest?.let { MixBar(it) }
                     Text(rowBest?.let { FrontierModel.describe(it.weights, f.ids, library) } ?: "No mix was as safe as yours.", style = MaterialTheme.typography.bodySmall)
                 }
