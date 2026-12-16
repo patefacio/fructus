@@ -127,6 +127,10 @@ class ExplorerTest {
         f.best(Target.AT_YOUR_RISK)!!.let { assertTrue(it.reward >= f.yours.reward && it.risk <= f.yours.risk) }
         assertEquals(f.yours.reward, f.windows.first().yours.reward, 1e-12)
         assertTrue(f.windows.any { it.label == "Without the 1930s" })
+        val average = (FrontierModel.of(a, Settings(), library, Reward.AVERAGE, Risk.SWINGS) as FrontierModel.Ok).result
+        assertEquals(fructus.analysis.Metrics.mean(a.real), average.yours.reward, 1e-12)
+        // The plain average year is above compound growth: swings cost compound growth, not the average.
+        assertTrue(average.yours.reward > f.yours.reward)
         val safemax = (FrontierModel.of(a, Settings(), library, Reward.SAFEMAX, Risk.DEEPEST) as FrontierModel.Ok).result
         assertEquals(a.safemax!!.maximumWithdrawalRate, safemax.yours.reward, 1e-12)
         assertEquals(-fructus.analysis.Metrics.maxDrawdown(a.real), safemax.yours.risk, 1e-12)
@@ -270,7 +274,7 @@ class ExplorerTest {
             }
         }
         // The frontier for a three-holding mix, by growth and by SAFEMAX.
-        for ((name, spec, reward) in listOf(Triple("frontier-gold", goldMix, Reward.GROWTH), Triple("frontier-gold-safemax", goldMix, Reward.SAFEMAX), Triple("frontier-six", sixMix, Reward.GROWTH))) {
+        for ((name, spec, reward) in listOf(Triple("frontier-gold", goldMix, Reward.GROWTH), Triple("frontier-gold-safemax", goldMix, Reward.SAFEMAX), Triple("frontier-six", sixMix, Reward.GROWTH), Triple("frontier-gold-average", goldMix, Reward.AVERAGE))) {
             val a = (Analyzer.analyze(spec, Settings(), library) as Analyzer.Ok).analysis
             val s = ImageComposeScene(1280, 1500, Density(1f)) {
                 androidx.compose.material3.MaterialTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) { FrontierQuestion(a, Settings(), library, reward) } } }

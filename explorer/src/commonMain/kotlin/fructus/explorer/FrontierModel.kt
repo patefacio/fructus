@@ -16,11 +16,19 @@ enum class Reward(
 ) {
     /** The geometric mean of the yearly returns after inflation: compound growth, not the plain (arithmetic) average year. */
     GROWTH("Growth after inflation, geometric mean", "geometric mean"),
+
+    /**
+     * The arithmetic mean of the yearly returns after inflation: the plain average year. With ups
+     * and downs as the risk this is the textbook mean-variance frontier, and reward per unit of risk
+     * is a Sharpe-style ratio measured from 0% after inflation, with no double penalty for swings.
+     */
+    AVERAGE("Average year after inflation, arithmetic mean", "arithmetic mean"),
     SAFEMAX("SAFEMAX", "SAFEMAX");
 
     /** What a mix did, as the end of a sentence: "grew 5.76% a year after inflation (geometric mean)". */
     fun did(value: Double): String = when (this) {
         GROWTH -> "grew ${pct(value)} a year after inflation (geometric mean)"
+        AVERAGE -> "returned ${pct(value)} in an average year after inflation (arithmetic mean)"
         SAFEMAX -> "could have paid a SAFEMAX of ${pct(value)}"
     }
 }
@@ -213,6 +221,7 @@ object FrontierModel {
         val real = Backtest.returns(portfolio, win.series).real(win.inflation)
         val rewardValue = when (reward) {
             Reward.GROWTH -> Metrics.cagr(real)
+            Reward.AVERAGE -> Metrics.mean(real)
             Reward.SAFEMAX -> Periods.all(real, settings.periodYears, settings.timing).takeIf { it.isNotEmpty() }?.let { Periods.safemax(it).maximumWithdrawalRate }
                 ?: return null
         }
