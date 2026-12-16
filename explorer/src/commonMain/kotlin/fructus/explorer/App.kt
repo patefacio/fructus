@@ -48,6 +48,7 @@ import plusauri.ui.LabeledField
 import plusauri.ui.MultiButtonSelect
 import plusauri.ui.MultiButtonSelectDefaults
 import plusauri.ui.PercentInput
+import plusauri.ui.SelectionMark
 import plusauri.ui.ToggleButtonWidth
 import plusauri.ui.ToggleState
 import plusauri.ui.TwoOptionToggle
@@ -340,6 +341,8 @@ private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> U
                 buttonSize = MultiButtonSelectDefaults.CompactHeight,
                 labelTextStyle = MaterialTheme.typography.labelSmall,
                 wrap = true,
+                // Each holding is on or off on its own, so no "odd one out" says which: a box does.
+                selectionMark = SelectionMark.CheckBox,
             )
         }
     }
