@@ -35,6 +35,9 @@ import androidx.compose.ui.zIndex
 import plusauri.ui.ChartTipCopyLatchMs
 import plusauri.ui.ClosingJudgeMinPx
 import plusauri.ui.CopyableTooltipBody
+import plusauri.ui.HoverCardSizes
+import plusauri.ui.TooltipCardResize
+import androidx.compose.ui.unit.DpSize
 import plusauri.ui.TipGap
 import plusauri.ui.TipPlacement
 import plusauri.ui.TooltipCard
@@ -131,6 +134,8 @@ fun Chart(
     marker: Double? = null,
     dots: List<Dot> = emptyList(),
     hover: List<HoverPoint> = emptyList(),
+    /** The [HoverCardSizes] slot a reader's resize of this chart's card is remembered in. */
+    hoverSizeKey: String = "fructus:chart",
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF555555))
@@ -242,7 +247,7 @@ fun Chart(
             }
         }
         val at = tip.pointer
-        if (hovered != null && at != null) HoverCard(hovered, at, tip)
+        if (hovered != null && at != null) HoverCard(hovered, at, tip, hoverSizeKey)
       }
         if (lines.size > 1 || lines.any { it.label.isNotEmpty() }) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 56.dp)) {
@@ -274,12 +279,25 @@ private class ChartHover(private val scope: CoroutineScope) {
     var latched by mutableStateOf(false)
         private set
 
-    /** The card's rectangle in the chart's pixels, as last placed. */
+    /** The pointer is on the card: the resize grip shows only then (or during a drag). */
+    var overCard by mutableStateOf(false)
+        private set
+
+    /** A resize drag is under way: the card holds still and open until it ends. */
+    var resizing by mutableStateOf(false)
+
+    /** Where a resized card is pinned, so it grows from its corner instead of sliding as it grows. */
+    var pinned by mutableStateOf<IntOffset?>(null)
+
+    /** The card's rectangle in the chart's pixels, and the chart's size, as last placed. */
     var card: Rect? = null
+    var bounds: IntSize = IntSize.Zero
     private var judgeFrom: Offset? = null
     private var dwell: Job? = null
 
     fun move(at: Offset, found: HoverPoint?) {
+        if (resizing) return
+        overCard = card?.contains(at) == true
         if (latched) {
             val c = card
             val from = judgeFrom ?: at
@@ -289,6 +307,7 @@ private class ChartHover(private val scope: CoroutineScope) {
                 return
             }
             latched = false
+            pinned = null
         }
         pointer = at
         if (found !== target) {
@@ -303,7 +322,10 @@ private class ChartHover(private val scope: CoroutineScope) {
     }
 
     fun exit() {
+        if (resizing) return
         dwell?.cancel()
+        overCard = false
+        pinned = null
         latched = false
         target = null
         pointer = null
@@ -311,9 +333,28 @@ private class ChartHover(private val scope: CoroutineScope) {
     }
 }
 
-/** The hovered point's card, placed as the kit places a canvas card that follows the pointer. */
+/**
+ * The hovered point's card, placed as the kit places a canvas card that follows the pointer, and
+ * resizable as the kit's [plusauri.ui.HoverDetailPopup] cards are: once latched, a grip on the
+ * bottom-right corner shows while the pointer is on the card. The size is kept per chart in
+ * [HoverCardSizes], so the next card opens at it, and is capped at the room left in the chart.
+ */
 @Composable
-private fun BoxScope.HoverCard(p: HoverPoint, at: Offset, tip: ChartHover) {
+private fun BoxScope.HoverCard(p: HoverPoint, at: Offset, tip: ChartHover, sizeKey: String) {
+    val density = LocalDensity.current
+    val resize = TooltipCardResize(
+        size = HoverCardSizes[sizeKey],
+        showGrip = tip.latched && (tip.overCard || tip.resizing),
+        maxSize = with(density) {
+            val corner = tip.pinned ?: tip.card?.let { IntOffset(it.left.toInt(), it.top.toInt()) } ?: IntOffset.Zero
+            DpSize((tip.bounds.width - corner.x).toDp() - 4.dp, (tip.bounds.height - corner.y).toDp() - 4.dp)
+        },
+        onResizing = { on ->
+            if (on && tip.pinned == null) tip.pinned = tip.card?.let { IntOffset(it.left.toInt(), it.top.toInt()) }
+            tip.resizing = on
+        },
+        onResize = { HoverCardSizes[sizeKey] = it },
+    )
     Layout(
         content = {
             TooltipCard(
@@ -322,6 +363,7 @@ private fun BoxScope.HoverCard(p: HoverPoint, at: Offset, tip: ChartHover) {
                 frostedAlpha = if (tip.latched) 1f else null,
                 maxWidth = 300.dp,
                 selectable = true,
+                resize = resize,
             ) { CopyableTooltipBody(p.title, remember(p) { p.detail() }, accent = p.accent) }
         },
         modifier = Modifier.matchParentSize(),
@@ -329,7 +371,9 @@ private fun BoxScope.HoverCard(p: HoverPoint, at: Offset, tip: ChartHover) {
         val card = measurables.first().measure(Constraints())
         layout(constraints.maxWidth, constraints.maxHeight) {
             val bounds = IntSize(constraints.maxWidth, constraints.maxHeight)
-            val offset = tipCardOffset(TipPlacement.FollowsPointer, IntRect(IntOffset.Zero, bounds), at, IntSize(card.width, card.height), bounds, TipGap.roundToPx(), edgePadPx = 4)
+            tip.bounds = bounds
+            val offset = tip.pinned
+                ?: tipCardOffset(TipPlacement.FollowsPointer, IntRect(IntOffset.Zero, bounds), at, IntSize(card.width, card.height), bounds, TipGap.roundToPx(), edgePadPx = 4)
             tip.card = Rect(offset.x.toFloat(), offset.y.toFloat(), (offset.x + card.width).toFloat(), (offset.y + card.height).toFloat())
             card.place(offset.x, offset.y)
         }

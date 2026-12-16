@@ -124,6 +124,7 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
         formatY = { pct(it, 1) },
         formatX = { pct(it, 1) },
         hover = hover,
+        hoverSizeKey = "fructus:frontier",
         dots = f.alone.mapIndexed { i, p -> Dot(name(i), p.risk, p.reward, Palette.holding(i)) } +
             listOfNotNull(
                 // Red, a color no holding uses, so it never reads as one of them.

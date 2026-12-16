@@ -214,6 +214,25 @@ class ExplorerTest {
             scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(306f, 117f))
             scene.render(2_000_000_000)
             File(out, "chart-hover-latched.png").writeBytes(scene.render(2_500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            // On the latched card the kit's resize grip shows at its bottom-right corner; dragging it
+            // makes the card bigger and the kit remembers the size for this chart's next card.
+            val move = androidx.compose.ui.input.pointer.PointerEventType.Move
+            fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
+            scene.sendPointerEvent(move, at(250f, 90f))
+            scene.render(2_600_000_000)
+            scene.sendPointerEvent(move, at(295f, 108f))
+            scene.render(2_700_000_000)
+            File(out, "chart-hover-grip.png").writeBytes(scene.render(2_800_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at(295f, 108f), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
+            for (i in 1..10) {
+                scene.sendPointerEvent(move, at(295f + 12f * i, 108f + 8f * i), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
+                scene.render(2_800_000_000L + i * 20_000_000L)
+            }
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at(415f, 188f))
+            File(out, "chart-hover-resized.png").writeBytes(scene.render(3_200_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            val size = plusauri.ui.HoverCardSizes["fructus:chart"]
+            println("resized card: $size")
+            assertTrue(size != null && size.width.value > 320f, "the card was resized: $size")
         } finally {
             scene.close()
         }
