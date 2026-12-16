@@ -71,10 +71,11 @@ class Line(val label: String, val color: Color, val points: List<Pair<Double, Do
 
 /**
  * A point that names itself on hover: a card with [title] and [detail] opens beside the pointer.
+ * [detail] is worked out only when the card opens, so a chart of thousands of points stays cheap.
  * When several are near the pointer, the highest [priority] wins, then the nearest, so a named dot
  * wins over the cloud under it.
  */
-class HoverPoint(val x: Double, val y: Double, val title: String, val detail: String, val accent: Color? = null, val priority: Int = 0)
+class HoverPoint(val x: Double, val y: Double, val title: String, val detail: () -> String, val accent: Color? = null, val priority: Int = 0)
 
 /** Where the last drawing put its axes, so the pointer can be matched to a point between frames. */
 private class ChartMapping {
@@ -241,7 +242,7 @@ fun Chart(
 @Composable
 private fun BoxScope.HoverCard(p: HoverPoint, at: Offset) {
     Layout(
-        content = { TooltipCard(frosted = true, maxWidth = 300.dp) { CopyableTooltipBody(p.title, p.detail, accent = p.accent) } },
+        content = { TooltipCard(frosted = true, maxWidth = 300.dp) { CopyableTooltipBody(p.title, remember(p) { p.detail() }, accent = p.accent) } },
         modifier = Modifier.matchParentSize(),
     ) { measurables, constraints ->
         val card = measurables.first().measure(Constraints())

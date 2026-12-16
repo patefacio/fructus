@@ -27,6 +27,18 @@ enum class Risk(val label: String, val phrase: String) {
     ULCER("Ulcer index", "Ulcer index"),
 }
 
+/** A mix's growth over the whole span, before and after inflation, for its hover card. */
+class Growth(
+    /** Compound (geometric) yearly growth after inflation. */
+    val real: Double,
+    /** The same before inflation. */
+    val nominal: Double,
+    /** Compound yearly inflation over the span. */
+    val inflation: Double,
+    /** The plain (arithmetic) average of the yearly returns after inflation. */
+    val averageReal: Double,
+)
+
 /** Which mix the table of years calls the best. */
 enum class Target(val label: String, val title: String, val tip: String) {
     AT_YOUR_RISK("At your risk", "Best at your risk", "The most reward with no more risk than your mix."),
@@ -90,6 +102,8 @@ class FrontierResult(
     val windows: List<WindowBest>,
     /** Set when a holding at 0% covers fewer years than the others, so the frontier is on fewer years than the portfolio. */
     val narrowedFrom: IntRange?,
+    /** A mix's growth before and after inflation; run on demand, for one hover card at a time. */
+    val growth: (DoubleArray) -> Growth,
 ) {
     /** The best mix over the whole span by `target`: the table's first row. */
     fun best(target: Target): FrontierPoint? = windows.first().best(target)
@@ -147,7 +161,11 @@ object FrontierModel {
                 ids.indices.map { i -> evaluate(DoubleArray(n) { if (it == i) 1.0 else 0.0 }, whole)!! },
                 windows,
                 years.takeIf { it != a.years }?.let { a.years },
-            ),
+            ) { w ->
+                val nominal = Backtest.returns(Portfolio(ids.indices.associate { ids[it] to w[it] }, a.spec.rebalancing, costs), whole.series)
+                val real = nominal.real(whole.inflation)
+                Growth(Metrics.cagr(real), Metrics.cagr(nominal), Metrics.cagr(whole.inflation), Metrics.mean(real))
+            },
         )
     }
 

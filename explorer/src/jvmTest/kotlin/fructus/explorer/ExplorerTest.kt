@@ -172,6 +172,12 @@ class ExplorerTest {
             println("six holdings $t: ${pct(b.reward)} at ${pct(b.risk)}: ${FrontierModel.describe(b.weights, f.ids, library)}")
         }
         println("six holdings: yours ${pct(f.yours.reward)} at ${pct(f.yours.risk)}, ${f.cloud.size} mixes, $ms ms")
+        // The hover card's growth agrees with the frontier's, and the year's inflation sits between the two.
+        val g = f.growth(f.yours.weights)
+        assertEquals(f.yours.reward, g.real, 1e-12)
+        assertEquals((1 + g.nominal) / (1 + g.inflation) - 1, g.real, 1e-12)
+        assertTrue(g.averageReal > g.real)
+        println("six holdings yours: real ${pct(g.real)}, nominal ${pct(g.nominal)}, inflation ${pct(g.inflation)}, average ${pct(g.averageReal)}")
         val atRisk = f.best(Target.AT_YOUR_RISK)!!
         assertTrue(atRisk.reward >= f.yours.reward && atRisk.risk <= f.yours.risk + 1e-12)
         assertTrue(ms < 3000, "six holdings took $ms ms")
@@ -186,7 +192,7 @@ class ExplorerTest {
                     Chart(
                         listOf(Line("", Palette.a, listOf(0.0 to 0.0, 1.0 to 1.0))),
                         formatY = { pct(it, 0) },
-                        hover = listOf(HoverPoint(0.5, 0.5, "Your mix", "60% S&P 500\n40% US Treasury bond, 10-year", Palette.a)),
+                        hover = listOf(HoverPoint(0.5, 0.5, "Your mix", { "60% S&P 500\n40% US Treasury bond, 10-year" }, Palette.a)),
                         dots = listOf(Dot("Your mix", 0.5, 0.5, Palette.a)),
                     )
                 }

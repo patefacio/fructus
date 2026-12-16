@@ -94,8 +94,19 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
     Section("Every mix of your holdings, $span", Help.frontierChart)
     // The table's own best gets a dot too, so its rows and the chart point at the same mix.
     val tableBest = f.best(target)?.takeIf { target != Target.AT_YOUR_RISK }
-    fun card(p: FrontierPoint) = FrontierModel.describe(p.weights, f.ids, library, separator = "\n") +
-        "\n\n${f.reward.label}: ${pct(p.reward)}\n${f.risk.label}: ${pct(p.risk)}"
+    fun card(p: FrontierPoint): () -> String = {
+        val g = f.growth(p.weights)
+        buildString {
+            append(FrontierModel.describe(p.weights, f.ids, library, separator = "\n"))
+            append("\n\n")
+            if (f.reward == Reward.SAFEMAX) append("SAFEMAX: ${pct(p.reward)}\n")
+            append("Growth after inflation: ${pct(g.real)} a year\n")
+            append("Growth before inflation: ${pct(g.nominal)} a year\n")
+            append("Inflation: ${pct(g.inflation)} a year\n")
+            append("Average year after inflation: ${pct(g.averageReal)}\n")
+            append("${f.risk.label}: ${pct(p.risk)}")
+        }
+    }
     val hover = buildList {
         f.cloud.forEach { add(HoverPoint(it.risk, it.reward, "A mix", card(it))) }
         f.efficient.forEach { add(HoverPoint(it.risk, it.reward, "An efficient mix", card(it), Palette.a, priority = 1)) }
