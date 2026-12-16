@@ -99,15 +99,21 @@ periods). On Rev25c all 281 figures agree to about 1e-14. The test is skipped wi
 
 A page that answers questions about a portfolio's history, built on the analysis module:
 
-1. **How much could I have spent?** SAFEMAX and its percentiles; SAFEMAX by the share in stocks,
-   with the stocks and the rest scaled together; every retirement by the year it started.
+1. **How much could I have spent?** SAFEMAX and its percentiles; SAFEMAX as the holdings you
+   choose scale up from 0% to 100%; every retirement by the year it started.
 2. **Could I have stood it?** Growth of 1 after inflation, how far below its high each year, and
    the deepest falls with the years each took to recover.
 3. **Does my tilt matter?** Two portfolios over the years both cover: the metrics side by side,
    the telltale chart, and each retirement's maximum withdrawal rate.
 
-A fourth, a historical efficient frontier, is planned. Each holding can carry a yearly cost
-(expense ratio), and any series can be ticked as stocks for the sweep.
+4. **Was there a better mix?** A historical efficient frontier of the holdings listed, found by
+   running every mix on a lattice (1% steps for two holdings, coarser for more, about 2,000 mixes)
+   through the history, so reward can be real growth or SAFEMAX and risk the standard deviation,
+   the deepest fall or the Ulcer index. Then its known weakness: the best mix over each half of
+   the history and with each decade left out, which swings with the years.
+
+Each holding can carry a yearly cost (expense ratio). The lattice and the efficient set are in the
+analysis module (`Frontier`), for any measure of risk and reward.
 
 ```
 ./gradlew :explorer:wasmJsBrowserDevelopmentRun   # in the browser, public series: http://localhost:8080

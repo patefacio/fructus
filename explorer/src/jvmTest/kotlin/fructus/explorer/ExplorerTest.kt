@@ -104,6 +104,53 @@ class ExplorerTest {
         }
     }
 
+    private val goldMix = PortfolioSpec(
+        "A",
+        listOf(Holding("damodaran-sp500", 65.0), Holding("damodaran-us-treasury-10y", 20.0), Holding("damodaran-gold", 15.0)),
+        scaled = setOf("damodaran-sp500"),
+    )
+
+    @Test
+    fun `the frontier measures your mix as the other questions do`() {
+        val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 60.0), Holding("damodaran-us-treasury-10y", 40.0)))
+        val a = (Analyzer.analyze(spec, Settings(), library) as Analyzer.Ok).analysis
+        val f = (FrontierModel.of(a, Settings(), library, Reward.GROWTH, Risk.SWINGS) as FrontierModel.Ok).result
+        assertEquals(1, f.stepPercent)
+        assertEquals(101, f.cloud.size)
+        assertEquals(fructus.analysis.Metrics.cagr(a.real), f.yours.reward, 1e-12)
+        assertEquals(fructus.analysis.Metrics.stdDev(a.real), f.yours.risk, 1e-12)
+        // Stocks alone is the most growth, and so the top of the frontier.
+        assertEquals(f.alone[0].reward, f.efficient.last().reward, 1e-12)
+        assertTrue(f.efficient.zipWithNext().all { (x, y) -> y.risk >= x.risk && y.reward > x.reward })
+        assertTrue(f.best!!.reward >= f.yours.reward && f.best!!.risk <= f.yours.risk)
+        assertEquals(f.yours.reward, f.windows.first().yours.reward, 1e-12)
+        assertTrue(f.windows.any { it.label == "Without the 1930s" })
+        val safemax = (FrontierModel.of(a, Settings(), library, Reward.SAFEMAX, Risk.DEEPEST) as FrontierModel.Ok).result
+        assertEquals(a.safemax!!.maximumWithdrawalRate, safemax.yours.reward, 1e-12)
+        assertEquals(-fructus.analysis.Metrics.maxDrawdown(a.real), safemax.yours.risk, 1e-12)
+        // A holding at 0% still counts: it asks whether it would have helped.
+        val withGold = spec.copy(holdings = spec.holdings + Holding("damodaran-gold", 0.0))
+        val g = (FrontierModel.of((Analyzer.analyze(withGold, Settings(), library) as Analyzer.Ok).analysis, Settings(), library, Reward.GROWTH, Risk.SWINGS) as FrontierModel.Ok).result
+        assertEquals(3, g.ids.size)
+        assertEquals(f.yours.reward, g.yours.reward, 1e-12)
+    }
+
+    @Test
+    fun `the frontier is quick enough to redraw at once`() {
+        val a = (Analyzer.analyze(goldMix, Settings(), library) as Analyzer.Ok).analysis
+        FrontierModel.of(a, Settings(), library, Reward.SAFEMAX, Risk.SWINGS)
+        for (reward in Reward.entries) {
+            val t0 = System.nanoTime()
+            val f = (FrontierModel.of(a, Settings(), library, reward, Risk.SWINGS) as FrontierModel.Ok).result
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            println("frontier $reward: ${f.cloud.size} mixes, ${f.windows.size} windows, $ms ms")
+            for (w in f.windows) println("  ${w.label}: yours ${pct(w.yours.reward)}, best ${Target.entries.joinToString(" | ") { t -> w.best(t)?.let { pct(it.reward) + " " + FrontierModel.describe(it.weights, f.ids, library) } ?: "—" }}")
+            assertTrue(ms < 1500, "$reward took $ms ms")
+            // Your own mix counts among those tried, so the best at your risk is never worse than yours.
+            assertTrue(f.windows.all { it.best(Target.AT_YOUR_RISK)!!.reward >= it.yours.reward })
+        }
+    }
+
     @Test
     fun `each question renders`() {
         val out = File("explorer/build/screenshots").apply { mkdirs() }
@@ -127,6 +174,19 @@ class ExplorerTest {
         )) {
             val s = ImageComposeScene(1280, 1100, Density(1f)) {
                 androidx.compose.material3.MaterialTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(24.dp)) { content() } } }
+            }
+            try {
+                s.render(0)
+                File(out, "$name.png").writeBytes(s.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                s.close()
+            }
+        }
+        // The frontier for a three-holding mix, by growth and by SAFEMAX.
+        for ((name, reward) in listOf("frontier-gold" to Reward.GROWTH, "frontier-gold-safemax" to Reward.SAFEMAX)) {
+            val a = (Analyzer.analyze(goldMix, Settings(), library) as Analyzer.Ok).analysis
+            val s = ImageComposeScene(1280, 1500, Density(1f)) {
+                androidx.compose.material3.MaterialTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) { FrontierQuestion(a, Settings(), library, reward) } } }
             }
             try {
                 s.render(0)

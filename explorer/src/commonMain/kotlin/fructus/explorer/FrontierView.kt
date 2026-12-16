@@ -1,0 +1,150 @@
+package fructus.explorer
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import fructus.analysis.FrontierPoint
+import plusauri.ui.ButtonData
+import plusauri.ui.ButtonImage
+import plusauri.ui.LabeledField
+import plusauri.ui.MultiButtonSelect
+import plusauri.ui.MultiButtonSelectDefaults
+import plusauri.ui.ToggleButtonWidth
+import plusauri.ui.ToggleState
+
+/** "Was there a better mix?": the historical efficient frontier of the holdings listed, and how far it moves with the years. */
+@Composable
+internal fun FrontierQuestion(a: Analysis, settings: Settings, library: Library, initialReward: Reward = Reward.GROWTH, initialTarget: Target = Target.PER_RISK) {
+    var reward by remember { mutableStateOf(initialReward) }
+    var risk by remember { mutableStateOf(Risk.SWINGS) }
+    var target by remember { mutableStateOf(initialTarget) }
+    val outcome = remember(a, settings, reward, risk) { FrontierModel.of(a, settings, library, reward, risk) }
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LabeledField("Reward") { PickOne(Reward.entries.map { it.label }, reward.ordinal) { reward = Reward.entries[it] } }
+        LabeledField("Risk") { PickOne(Risk.entries.map { it.label }, risk.ordinal) { risk = Risk.entries[it] } }
+        HelpChip(Help.frontierMeasures)
+    }
+    Spacer(Modifier.height(12.dp))
+    when (outcome) {
+        is FrontierModel.Problem -> Text(outcome.message, color = Palette.negative)
+        is FrontierModel.Ok -> FrontierResultView(outcome.result, library, target) { target = it }
+    }
+}
+
+@Composable
+private fun PickOne(labels: List<String>, selected: Int, tooltips: List<String>? = null, onSelect: (Int) -> Unit) {
+    MultiButtonSelect(
+        tooltips = tooltips,
+        buttonSelections = labels.map { ButtonData(ButtonImage.Unicode(it)) to ToggleState.Deselected },
+        selectedIndex = selected,
+        onSelectedIndexChange = onSelect,
+        toolbarOnly = true,
+        widthMode = ToggleButtonWidth.Fit,
+        buttonSize = MultiButtonSelectDefaults.CompactHeight,
+        labelTextStyle = MaterialTheme.typography.labelSmall,
+    )
+}
+
+@Composable
+private fun FrontierResultView(f: FrontierResult, library: Library, target: Target, onTarget: (Target) -> Unit) {
+    fun name(i: Int) = FrontierModel.shortName(f.ids[i], library)
+    val best = f.best
+    val better = best != null && best.reward > f.yours.reward + 0.00005
+    val span = "${f.years.first}–${f.years.last}"
+    Headline(
+        if (better) "A better mix: ${pct(best!!.reward)} against your ${pct(f.yours.reward)}" else "Your mix was on the frontier",
+        buildString {
+            append("Your mix ${f.reward.did(f.yours.reward)} over $span, with ${f.risk.phrase} of ${pct(f.yours.risk)}. ")
+            append("Of ${f.cloud.size} mixes of these holdings, in steps of ${f.stepPercent}%, ")
+            if (better) {
+                append("the best with no more ${f.risk.phrase} than yours was ${FrontierModel.describe(best!!.weights, f.ids, library)}. ")
+                append("That is hindsight: the table below shows how the answer moves when the years change a little.")
+            } else {
+                append("none did better without more ${f.risk.phrase}.")
+            }
+            f.narrowedFrom?.let { append(" A holding at 0% covers fewer years, so the frontier uses $span, not ${it.first}–${it.last}.") }
+        },
+        Help.frontier,
+    )
+
+    Section("Every mix of your holdings, $span", Help.frontierChart)
+    Chart(
+        listOf(
+            Line("Every mix tried", Color(0x5C8A8A8A), f.cloud.map { it.risk to it.reward }, dotsOnly = true),
+            Line("The efficient mixes", Palette.a, f.efficient.map { it.risk to it.reward }),
+        ),
+        formatY = { pct(it, 1) },
+        formatX = { pct(it, 1) },
+        dots = f.alone.mapIndexed { i, p -> Dot(name(i), p.risk, p.reward, Palette.holding(i)) } +
+            listOfNotNull(
+                best?.takeIf { better }?.let { Dot("Best at your risk", it.risk, it.reward, Palette.c, large = true, labelAbove = true) },
+                Dot("Your mix", f.yours.risk, f.yours.reward, Color(0xFF222222), large = true),
+            ),
+    )
+    Text("Across: ${f.risk.label.lowercase()}, after inflation. Up: ${f.reward.label.lowercase().replace("safemax", "SAFEMAX")}.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 56.dp))
+
+    Section("The best mix, by which years you look at", Help.frontierSwing)
+    LabeledField("Best") { PickOne(Target.entries.map { it.label }, target.ordinal, Target.entries.map { it.tip }) { onTarget(Target.entries[it]) } }
+    Spacer(Modifier.height(6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+        f.ids.indices.forEach { i ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(12.dp).background(Palette.holding(i)))
+                Spacer(Modifier.width(6.dp))
+                Text(name(i), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+    Column(Modifier.widthIn(max = 1000.dp)) {
+        Row {
+            listOf("Years" to 2.2f, "Your mix" to 1f, "Best" to 1f, "The best mix" to 3.6f).forEach { (h, w) ->
+                Text(h, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(w).padding(4.dp))
+            }
+        }
+        HorizontalDivider()
+        for (row in f.windows) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.label, modifier = Modifier.weight(2.2f).padding(4.dp))
+                Text(pct(row.yours.reward), modifier = Modifier.weight(1f).padding(4.dp))
+                val rowBest = row.best(target)
+                Text(rowBest?.let { pct(it.reward) } ?: "—", modifier = Modifier.weight(1f).padding(4.dp))
+                Column(Modifier.weight(3.6f).padding(4.dp)) {
+                    rowBest?.let { MixBar(it) }
+                    Text(rowBest?.let { FrontierModel.describe(it.weights, f.ids, library) } ?: "No mix was as safe as yours.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+/** A mix as one bar, each holding's share in its color. */
+@Composable
+private fun MixBar(p: FrontierPoint) {
+    Row(Modifier.fillMaxWidth().height(12.dp)) {
+        p.weights.forEachIndexed { i, w -> if (w > 0.0) Box(Modifier.weight(w.toFloat()).fillMaxHeight().background(Palette.holding(i))) }
+    }
+}

@@ -52,11 +52,12 @@ import plusauri.ui.ToggleButtonWidth
 import plusauri.ui.ToggleState
 import plusauri.ui.TwoOptionToggle
 
-/** The four questions. The fourth, the efficient frontier, is still to come. */
+/** The four questions. */
 enum class Question(val title: String) {
     SPEND("How much could I have spent?"),
     STAND("Could I have stood it?"),
     TILT("Does my tilt matter?"),
+    FRONTIER("Was there a better mix?"),
 }
 
 const val TUTILIS_URL = "https://www.plusauri.com"
@@ -130,6 +131,11 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
                 PortfolioEditor(b, library, Palette.b) { b = it }
                 Spacer(Modifier.height(16.dp))
                 Tilt(resultA, resultB)
+            }
+            Question.FRONTIER -> {
+                PortfolioEditor(a, library) { a = it }
+                Spacer(Modifier.height(16.dp))
+                Outcome(resultA) { FrontierQuestion(it, settings, library) }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -446,7 +452,7 @@ private fun narrow(a: Analysis, years: IntRange): Analysis {
 }
 
 @Composable
-private fun Headline(big: String, small: String, help: HelpTopic) {
+internal fun Headline(big: String, small: String, help: HelpTopic) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(big, style = MaterialTheme.typography.headlineMedium, color = Palette.a, fontWeight = FontWeight.SemiBold)
         HelpChip(help)
@@ -457,7 +463,7 @@ private fun Headline(big: String, small: String, help: HelpTopic) {
 
 /** A chart's or table's title, with the chip that opens its explanation. */
 @Composable
-private fun Section(title: String, help: HelpTopic) {
+internal fun Section(title: String, help: HelpTopic) {
     Spacer(Modifier.height(16.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)

@@ -263,6 +263,68 @@ object Help {
         ),
     )
 
+    val frontier = HelpTopic(
+        "How it's found", "Was there a better mix?",
+        listOf(
+            p("An efficient frontier is the set of mixes that gave the most reward for their risk: for each level of risk, no other mix of the same holdings did better. This question finds it from the history itself."),
+            steps(
+                "Take every holding you listed, including any at 0%. Adding one at 0% asks whether it would have helped.",
+                "Try every mix of them in even steps, such as 0%, 1%, 2% and so on up to 100% for two holdings. With more holdings the steps are coarser, so the number of mixes stays a few thousand.",
+                "Run each mix through the same years as your portfolio, with your rebalancing choice and each holding's yearly cost, and measure its reward and its risk.",
+                "Keep the mixes that no other mix beats: none had at least as much reward with no more risk. Joined up, they are the frontier.",
+                "Of the mixes with no more risk than yours, the one with the most reward is the best at your risk.",
+            ),
+            p("There is no borrowing and no short selling: every weight is between 0% and 100%."),
+            h("Why this is hindsight"),
+            p("The frontier is found from the very years it is measured on, so it always looks better than any mix chosen in advance could have. It tells you what would have worked, not what will. The table of years below the chart shows how much the answer depends on which years you look at."),
+            p("The usual frontier is solved from each holding's average return, volatility and correlations. Trying mixes instead lets the explorer use any measure, such as SAFEMAX or the deepest fall, and needs no assumption that returns follow a bell curve."),
+        ),
+    )
+
+    val frontierMeasures = HelpTopic(
+        "What these measure", "Reward and risk",
+        listOf(
+            HelpBlock.Grid(
+                listOf("Choice", "What it measures"),
+                listOf(
+                    listOf("Growth after inflation", "The steady yearly rate that would have grown the same amount, after inflation, over the whole span."),
+                    listOf("SAFEMAX", "The highest withdrawal rate that lasted every retirement of the chosen length in the span. It needs a span at least one retirement long."),
+                    listOf("Ups and downs", "The standard deviation of the yearly returns after inflation: how far a typical year strayed from the average. The usual measure on a frontier."),
+                    listOf("Deepest fall", "The largest fall from a year-end high to a later low, after inflation."),
+                    listOf("Ulcer index", "The root mean square of every year's distance below its previous high. It counts both how deep falls were and how long they lasted."),
+                ),
+            ),
+            p("Every figure uses year-end values, so a fall that recovered within a year does not show."),
+        ),
+    )
+
+    val frontierChart = HelpTopic(
+        "How to read it", "Every mix of your holdings",
+        listOf(
+            p("Each gray dot is one mix of your holdings. Further right is more risk, higher is more reward."),
+            p("The blue line joins the efficient mixes along the top-left edge of the cloud. A mix below the line could have had more reward for the same risk, or the same reward for less."),
+            p("The colored dots are each holding on its own, at 100%. The black dot is your mix. The green dot, when shown, is the best mix with no more risk than yours."),
+            p("A cloud bulging up and to the left of the single holdings shows diversification at work: mixing things that do not move together gave a better trade than either one alone."),
+        ),
+    )
+
+    val frontierSwing = HelpTopic(
+        "Why it moves", "The best mix depends on the years",
+        listOf(
+            p("Each row asks the same question over different years: the whole span, each half of it, and the whole span less one decade. Leaving out a decade joins the years either side, as if it had not happened."),
+            h("Which best"),
+            bullets(
+                "At your risk: the most reward with no more risk than your mix. Your own mix counts among those tried, so it is never worse than yours.",
+                "Per unit of risk: the most reward for each unit of risk. This is the mix a mean-variance optimizer usually recommends.",
+                "Most reward: the most reward, whatever the risk. For growth it is nearly always all stocks; for SAFEMAX it is more interesting.",
+            ),
+            h("What to look for"),
+            p("Watch the bars. Leaving out a single decade can swing the best mix a long way, sometimes to a corner: all of one holding, or none of another. The frontier is very sensitive to its inputs, because it rewards whatever happened to do best in the years it was given."),
+            p("This is the well-known weakness of the efficient frontier. Optimizing on the past mostly fits its accidents. It is one reason simple, broad mixes chosen in advance, such as the three-fund portfolio, have held up as well as they have: they do not depend on knowing which years come next."),
+            p("Your mix's own reward moves with the years too. Compare the two columns to see how much of the best mix's lead is steady, and how much came from one stretch of history."),
+        ),
+    )
+
     val sources = HelpTopic(
         "What the columns mean", "Data sources",
         listOf(

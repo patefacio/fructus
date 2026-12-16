@@ -22,6 +22,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
@@ -44,10 +47,17 @@ object Palette {
     val reference = Color(0xFF8A8A8A)
     val negative = Color(0xFFB8453A)
     val grid = Color(0x1F000000)
+
+    /** One color per holding, in order, for charts and bars that show a mix. */
+    val holdings = listOf(a, b, c, Color(0xFF8E5BA8), Color(0xFF2A9D8F), Color(0xFF8C6D46), Color(0xFFC4577E), Color(0xFF5A6E8C), Color(0xFFA89A2E))
+    fun holding(i: Int): Color = holdings[i % holdings.size]
 }
 
 /** A line to draw: x values (years, or a share in percent) and y values. */
-class Line(val label: String, val color: Color, val points: List<Pair<Double, Double>>, val dashed: Boolean = false)
+class Line(val label: String, val color: Color, val points: List<Pair<Double, Double>>, val dashed: Boolean = false, val dotsOnly: Boolean = false)
+
+/** One point to mark and name on the chart, such as a portfolio on a frontier. */
+class Dot(val label: String, val x: Double, val y: Double, val color: Color, val large: Boolean = false, val labelAbove: Boolean = false)
 
 /** A horizontal line across the chart, such as SAFEMAX, labeled at its right end. */
 class Rule(val label: String, val y: Double, val color: Color = Palette.reference)
@@ -67,12 +77,13 @@ fun Chart(
     zeroLine: Boolean = false,
     formatX: (Double) -> String = { it.toInt().toString() },
     marker: Double? = null,
+    dots: List<Dot> = emptyList(),
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF555555))
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(260.dp)) {
-            val all = lines.flatMap { it.points }
+            val all = lines.flatMap { it.points } + dots.map { it.x to it.y }
             if (all.isEmpty()) return@Canvas
             val tx = { y: Double -> if (logY) ln(y) else y }
             var yMin = (all.map { it.second } + rules.map { it.y }).minOf { tx(it) }
@@ -110,7 +121,9 @@ fun Chart(
             }
 
             lines.forEachIndexed { index, line ->
-                if (bars && index == 0) {
+                if (line.dotsOnly) {
+                    drawPoints(line.points.map { (px, py) -> Offset(x(px), y(py)) }, PointMode.Points, line.color, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                } else if (bars && index == 0) {
                     val barWidth = (slot * 0.75f).coerceAtLeast(1f)
                     for ((px, py) in line.points) {
                         val yTop = y(maxOf(py, 0.0))
@@ -122,6 +135,22 @@ fun Chart(
                     line.points.forEachIndexed { i, (px, py) -> if (i == 0) path.moveTo(x(px), y(py)) else path.lineTo(x(px), y(py)) }
                     drawPath(path, line.color, style = Stroke(width = 2.dp.toPx(), pathEffect = if (line.dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null))
                     if (line.points.size <= 12) line.points.forEach { (px, py) -> drawCircle(line.color, 3.dp.toPx(), Offset(x(px), y(py))) }
+                }
+            }
+            for (dot in dots) {
+                val at = Offset(x(dot.x), y(dot.y))
+                val r = (if (dot.large) 6.dp else 4.5.dp).toPx()
+                drawCircle(Color.White, r + 1.5.dp.toPx(), at)
+                drawCircle(dot.color, r, at)
+                if (dot.label.isNotEmpty()) {
+                    val layout = measurer.measure(dot.label, labelStyle.copy(color = dot.color, fontWeight = if (dot.large) FontWeight.SemiBold else null))
+                    // To the right of the dot, unless that would run off the chart.
+                    val dx = if (at.x + r + 4.dp.toPx() + layout.size.width > left + w) -(r + 4.dp.toPx() + layout.size.width) else r + 4.dp.toPx()
+                    // Above and to the left, for a dot whose neighbor's label sits to its right.
+                    val topLeft = if (dot.labelAbove) Offset(at.x - layout.size.width - r, at.y - layout.size.height - r)
+                    else Offset(at.x + dx, at.y - layout.size.height / 2f)
+                    drawRect(Color(0xD9FFFFFF), topLeft - Offset(2.dp.toPx(), 0f), Size(layout.size.width + 4.dp.toPx(), layout.size.height.toFloat()))
+                    drawText(layout, topLeft = topLeft)
                 }
             }
             for (rule in rules) {
@@ -138,7 +167,7 @@ fun Chart(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 56.dp)) {
                 for (line in lines.filter { it.label.isNotEmpty() }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(width = 14.dp, height = 3.dp).background(line.color))
+                        Box(Modifier.size(width = 14.dp, height = if (line.dotsOnly) 6.dp else 3.dp).background(line.color))
                         Spacer(Modifier.width(6.dp))
                         Text(line.label, style = MaterialTheme.typography.bodySmall)
                     }
