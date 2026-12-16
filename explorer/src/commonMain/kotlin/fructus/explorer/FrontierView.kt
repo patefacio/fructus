@@ -72,14 +72,14 @@ private fun PickOne(labels: List<String>, selected: Int, tooltips: List<String>?
 @Composable
 private fun FrontierResultView(f: FrontierResult, library: Library, target: Target, onTarget: (Target) -> Unit) {
     fun name(i: Int) = FrontierModel.shortName(f.ids[i], library)
-    val best = f.best
+    val best = f.best(Target.AT_YOUR_RISK)
     val better = best != null && best.reward > f.yours.reward + 0.00005
     val span = "${f.years.first}–${f.years.last}"
     Headline(
         if (better) "A better mix: ${pct(best!!.reward)} against your ${pct(f.yours.reward)}" else "Your mix was on the frontier",
         buildString {
             append("Your mix ${f.reward.did(f.yours.reward)} over $span, with ${f.risk.phrase} of ${pct(f.yours.risk)}. ")
-            append("Of ${f.cloud.size} mixes of these holdings, in steps of ${f.stepPercent}%, ")
+            append("Of ${f.cloud.size} mixes of these holdings, in steps of ${FrontierModel.percentText(f.stepPercent / 100)} and then refined to the whole percent, ")
             if (better) {
                 append("the best with no more ${f.risk.phrase} than yours was ${FrontierModel.describe(best!!.weights, f.ids, library)}. ")
                 append("That is hindsight: the table below shows how the answer moves when the years change a little.")
@@ -92,20 +92,35 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
     )
 
     Section("Every mix of your holdings, $span", Help.frontierChart)
+    // The table's own best gets a dot too, so its rows and the chart point at the same mix.
+    val tableBest = f.best(target)?.takeIf { target != Target.AT_YOUR_RISK }
+    fun card(p: FrontierPoint) = FrontierModel.describe(p.weights, f.ids, library, separator = "\n") +
+        "\n\n${f.reward.label}: ${pct(p.reward)}\n${f.risk.label}: ${pct(p.risk)}"
+    val hover = buildList {
+        f.cloud.forEach { add(HoverPoint(it.risk, it.reward, "A mix", card(it))) }
+        f.efficient.forEach { add(HoverPoint(it.risk, it.reward, "An efficient mix", card(it), Palette.a, priority = 1)) }
+        f.alone.forEachIndexed { i, p -> add(HoverPoint(p.risk, p.reward, "${name(i)} alone", card(p), Palette.holding(i), priority = 2)) }
+        tableBest?.let { add(HoverPoint(it.risk, it.reward, target.title, card(it), Palette.negative, priority = 3)) }
+        best?.takeIf { better }?.let { add(HoverPoint(it.risk, it.reward, "Best at your risk", card(it), Palette.c, priority = 3)) }
+        add(HoverPoint(f.yours.risk, f.yours.reward, "Your mix", card(f.yours), Color(0xFF222222), priority = 4))
+    }
     Chart(
-        listOf(
+        lines = listOf(
             Line("Every mix tried", Color(0x5C8A8A8A), f.cloud.map { it.risk to it.reward }, dotsOnly = true),
             Line("The efficient mixes", Palette.a, f.efficient.map { it.risk to it.reward }),
         ),
         formatY = { pct(it, 1) },
         formatX = { pct(it, 1) },
+        hover = hover,
         dots = f.alone.mapIndexed { i, p -> Dot(name(i), p.risk, p.reward, Palette.holding(i)) } +
             listOfNotNull(
+                // Red, a color no holding uses, so it never reads as one of them.
+                tableBest?.let { Dot(target.title, it.risk, it.reward, Palette.negative, large = true, labelAbove = true) },
                 best?.takeIf { better }?.let { Dot("Best at your risk", it.risk, it.reward, Palette.c, large = true, labelAbove = true) },
                 Dot("Your mix", f.yours.risk, f.yours.reward, Color(0xFF222222), large = true),
             ),
     )
-    Text("Across: ${f.risk.label.lowercase()}, after inflation. Up: ${f.reward.label.lowercase().replace("safemax", "SAFEMAX")}.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 56.dp))
+    Text("Across: ${f.risk.label.lowercase()}, after inflation. Up: ${f.reward.label.lowercase().replace("safemax", "SAFEMAX")}. Point at any dot to see its mix.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 56.dp))
 
     Section("The best mix, by which years you look at", Help.frontierSwing)
     LabeledField("Best") { PickOne(Target.entries.map { it.label }, target.ordinal, Target.entries.map { it.tip }) { onTarget(Target.entries[it]) } }
@@ -121,7 +136,7 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
     }
     Column(Modifier.widthIn(max = 1000.dp)) {
         Row {
-            listOf("Years" to 2.2f, "Your mix" to 1f, "Best" to 1f, "The best mix" to 3.6f).forEach { (h, w) ->
+            listOf("Years" to 2.2f, "Your mix" to 1f, target.title to 1f, "The best mix" to 3.6f).forEach { (h, w) ->
                 Text(h, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(w).padding(4.dp))
             }
         }

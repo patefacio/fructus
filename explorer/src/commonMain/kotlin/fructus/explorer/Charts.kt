@@ -21,6 +21,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.zIndex
+import plusauri.ui.CopyableTooltipBody
+import plusauri.ui.TooltipCard
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,6 +69,27 @@ object Palette {
 /** A line to draw: x values (years, or a share in percent) and y values. */
 class Line(val label: String, val color: Color, val points: List<Pair<Double, Double>>, val dashed: Boolean = false, val dotsOnly: Boolean = false)
 
+/**
+ * A point that names itself on hover: a card with [title] and [detail] opens beside the pointer.
+ * When several are near the pointer, the highest [priority] wins, then the nearest, so a named dot
+ * wins over the cloud under it.
+ */
+class HoverPoint(val x: Double, val y: Double, val title: String, val detail: String, val accent: Color? = null, val priority: Int = 0)
+
+/** Where the last drawing put its axes, so the pointer can be matched to a point between frames. */
+private class ChartMapping {
+    var toX: (Double) -> Float = { 0f }
+    var toY: (Double) -> Float = { 0f }
+
+    fun nearest(points: List<HoverPoint>, at: Offset, radius: Float): HoverPoint? =
+        points.mapNotNull { p ->
+            val dx = toX(p.x) - at.x
+            val dy = toY(p.y) - at.y
+            val d = dx * dx + dy * dy
+            if (d <= radius * radius) p to d else null
+        }.minWithOrNull(compareByDescending<Pair<HoverPoint, Float>> { it.first.priority }.thenBy { it.second })?.first
+}
+
 /** One point to mark and name on the chart, such as a portfolio on a frontier. */
 class Dot(val label: String, val x: Double, val y: Double, val color: Color, val large: Boolean = false, val labelAbove: Boolean = false)
 
@@ -78,11 +112,29 @@ fun Chart(
     formatX: (Double) -> String = { it.toInt().toString() },
     marker: Double? = null,
     dots: List<Dot> = emptyList(),
+    hover: List<HoverPoint> = emptyList(),
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF555555))
+    val mapping = remember { ChartMapping() }
+    var pointer by remember { mutableStateOf<Offset?>(null) }
+    val radius = with(LocalDensity.current) { 10.dp.toPx() }
+    val hovered = pointer?.let { mapping.nearest(hover, it, radius) }
     Column(modifier) {
-        Canvas(Modifier.fillMaxWidth().height(260.dp)) {
+      // Above the legend, so a card that runs past the chart's foot is not drawn under it.
+      Box(
+        Modifier.fillMaxWidth().height(260.dp).zIndex(1f).then(
+            if (hover.isEmpty()) Modifier else Modifier.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        pointer = if (e.type == PointerEventType.Exit) null else e.changes.firstOrNull()?.position
+                    }
+                }
+            },
+        ),
+      ) {
+        Canvas(Modifier.matchParentSize()) {
             val all = lines.flatMap { it.points } + dots.map { it.x to it.y }
             if (all.isEmpty()) return@Canvas
             val tx = { y: Double -> if (logY) ln(y) else y }
@@ -103,6 +155,8 @@ fun Chart(
             val slot = if (bars) w / ((xMax - xMin) + 1).toFloat() else 0f
             fun x(v: Double) = left + slot / 2 + ((v - xMin) / (xMax - xMin)).toFloat() * (w - slot)
             fun y(v: Double) = top + ((yMax - tx(v)) / (yMax - yMin)).toFloat() * h
+            mapping.toX = ::x
+            mapping.toY = ::y
 
             // Grid and y labels.
             for (tick in ticks(yMin, yMax, logY)) {
@@ -147,7 +201,7 @@ fun Chart(
                     // To the right of the dot, unless that would run off the chart.
                     val dx = if (at.x + r + 4.dp.toPx() + layout.size.width > left + w) -(r + 4.dp.toPx() + layout.size.width) else r + 4.dp.toPx()
                     // Above and to the left, for a dot whose neighbor's label sits to its right.
-                    val topLeft = if (dot.labelAbove) Offset(at.x - layout.size.width - r, at.y - layout.size.height - r)
+                    val topLeft = if (dot.labelAbove) Offset((at.x - layout.size.width - r).coerceAtLeast(left + 2.dp.toPx()), at.y - layout.size.height - r)
                     else Offset(at.x + dx, at.y - layout.size.height / 2f)
                     drawRect(Color(0xD9FFFFFF), topLeft - Offset(2.dp.toPx(), 0f), Size(layout.size.width + 4.dp.toPx(), layout.size.height.toFloat()))
                     drawText(layout, topLeft = topLeft)
@@ -162,7 +216,13 @@ fun Chart(
                 drawRect(Color(0xF2FFFFFF), at - Offset(3.dp.toPx(), 1.dp.toPx()), Size(layout.size.width + 6.dp.toPx(), layout.size.height + 2.dp.toPx()))
                 drawText(layout, topLeft = at)
             }
+            hovered?.let { hp ->
+                drawCircle(Color(0xFF222222), 7.dp.toPx(), Offset(x(hp.x), y(hp.y)), style = Stroke(width = 1.5.dp.toPx()))
+            }
         }
+        val at = pointer
+        if (hovered != null && at != null) HoverCard(hovered, at)
+      }
         if (lines.size > 1 || lines.any { it.label.isNotEmpty() }) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 56.dp)) {
                 for (line in lines.filter { it.label.isNotEmpty() }) {
@@ -173,6 +233,23 @@ fun Chart(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The hovered point's card, beside the pointer: to its right, or to its left near the right edge. */
+@Composable
+private fun BoxScope.HoverCard(p: HoverPoint, at: Offset) {
+    Layout(
+        content = { TooltipCard(frosted = true, maxWidth = 300.dp) { CopyableTooltipBody(p.title, p.detail, accent = p.accent) } },
+        modifier = Modifier.matchParentSize(),
+    ) { measurables, constraints ->
+        val card = measurables.first().measure(Constraints())
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val gap = 14.dp.roundToPx()
+            val x = if (at.x + gap + card.width <= constraints.maxWidth) at.x.toInt() + gap else (at.x.toInt() - gap - card.width).coerceAtLeast(0)
+            val y = (at.y.toInt() + gap).coerceAtMost(constraints.maxHeight - card.height).coerceAtLeast(0)
+            card.place(x, y)
         }
     }
 }

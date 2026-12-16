@@ -16,7 +16,7 @@ class FrontierPoint(val weights: DoubleArray, val risk: Double, val reward: Doub
  */
 object Frontier {
     /** The steps tried, finest first: a step of 1%, 2%, 5%, and so on. */
-    private val DIVISIONS = listOf(100, 50, 20, 10, 5, 4, 2, 1)
+    private val DIVISIONS = listOf(100, 50, 25, 20, 10, 8, 5, 4, 3, 2, 1)
 
     /** How many mixes of `n` holdings a lattice of `divisions` steps holds: (divisions + n − 1) choose (n − 1). */
     fun latticeSize(n: Int, divisions: Int): Long {
@@ -59,6 +59,51 @@ object Frontier {
         for (p in sorted) if (out.isEmpty() || p.reward > out.last().reward) out += p
         return out
     }
+
+    /**
+     * Improves `start` by moving weight between pairs of holdings, in whole-percent steps smaller
+     * than the lattice's (10%, 5%, 2%, then 1%). Each pass takes the move that raises `score` most
+     * while staying `feasible`; it stops when no move helps or after `maxEvaluations` mixes. A
+     * lattice finds the right neighborhood and this finds the mix within it, so the answer does not
+     * depend on the lattice's step.
+     */
+    fun refine(
+        start: FrontierPoint,
+        latticeStep: Double,
+        evaluate: (DoubleArray) -> FrontierPoint?,
+        score: (FrontierPoint) -> Double,
+        feasible: (FrontierPoint) -> Boolean = { true },
+        maxEvaluations: Int = 600,
+    ): FrontierPoint {
+        var best = start
+        var bestScore = score(start)
+        var evaluations = 0
+        for (step in REFINE_STEPS.filter { it < latticeStep - 1e-9 }) {
+            while (evaluations < maxEvaluations) {
+                var move: FrontierPoint? = null
+                var moveScore = bestScore
+                val w = best.weights
+                for (from in w.indices) {
+                    if (w[from] < step - 1e-9) continue
+                    for (to in w.indices) {
+                        if (to == from) continue
+                        val next = w.copyOf().also { it[from] = round(it[from] - step); it[to] = round(it[to] + step) }
+                        val p = evaluate(next) ?: continue
+                        evaluations++
+                        if (feasible(p) && score(p) > moveScore + 1e-12) { move = p; moveScore = score(p) }
+                    }
+                }
+                if (move == null) break
+                best = move
+                bestScore = moveScore
+            }
+        }
+        return best
+    }
+
+    private val REFINE_STEPS = listOf(0.10, 0.05, 0.02, 0.01)
+
+    private fun round(x: Double): Double = kotlin.math.round(x * 1e9) / 1e9
 
     /** The mix with the most reward among those with no more risk than `risk`, or null when none is that safe. */
     fun bestAtRisk(points: List<FrontierPoint>, risk: Double): FrontierPoint? =

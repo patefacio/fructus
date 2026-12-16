@@ -115,14 +115,14 @@ class ExplorerTest {
         val spec = PortfolioSpec("A", listOf(Holding("damodaran-sp500", 60.0), Holding("damodaran-us-treasury-10y", 40.0)))
         val a = (Analyzer.analyze(spec, Settings(), library) as Analyzer.Ok).analysis
         val f = (FrontierModel.of(a, Settings(), library, Reward.GROWTH, Risk.SWINGS) as FrontierModel.Ok).result
-        assertEquals(1, f.stepPercent)
+        assertEquals(1.0, f.stepPercent)
         assertEquals(101, f.cloud.size)
         assertEquals(fructus.analysis.Metrics.cagr(a.real), f.yours.reward, 1e-12)
         assertEquals(fructus.analysis.Metrics.stdDev(a.real), f.yours.risk, 1e-12)
         // Stocks alone is the most growth, and so the top of the frontier.
         assertEquals(f.alone[0].reward, f.efficient.last().reward, 1e-12)
         assertTrue(f.efficient.zipWithNext().all { (x, y) -> y.risk >= x.risk && y.reward > x.reward })
-        assertTrue(f.best!!.reward >= f.yours.reward && f.best!!.risk <= f.yours.risk)
+        f.best(Target.AT_YOUR_RISK)!!.let { assertTrue(it.reward >= f.yours.reward && it.risk <= f.yours.risk) }
         assertEquals(f.yours.reward, f.windows.first().yours.reward, 1e-12)
         assertTrue(f.windows.any { it.label == "Without the 1930s" })
         val safemax = (FrontierModel.of(a, Settings(), library, Reward.SAFEMAX, Risk.DEEPEST) as FrontierModel.Ok).result
@@ -148,6 +148,58 @@ class ExplorerTest {
             assertTrue(ms < 1500, "$reward took $ms ms")
             // Your own mix counts among those tried, so the best at your risk is never worse than yours.
             assertTrue(f.windows.all { it.best(Target.AT_YOUR_RISK)!!.reward >= it.yours.reward })
+        }
+    }
+
+    /** The six-holding mix from the owner's screenshot, whose weights fall between a coarse lattice's steps. */
+    private val sixMix = PortfolioSpec(
+        "A",
+        listOf(
+            Holding("damodaran-sp500", 19.1), Holding("damodaran-us-treasury-10y", 14.4), Holding("damodaran-gold", 29.0),
+            Holding("damodaran-us-corporate-baa", 12.5), Holding("damodaran-us-real-estate", 12.5), Holding("damodaran-us-small-cap", 12.5),
+        ),
+    )
+
+    @Test
+    fun `six holdings are refined past the lattice's steps`() {
+        val a = (Analyzer.analyze(sixMix, Settings(), library) as Analyzer.Ok).analysis
+        val t0 = System.nanoTime()
+        val f = (FrontierModel.of(a, Settings(), library, Reward.GROWTH, Risk.SWINGS) as FrontierModel.Ok).result
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertEquals(12.5, f.stepPercent)
+        for (t in Target.entries) {
+            val b = f.best(t)!!
+            println("six holdings $t: ${pct(b.reward)} at ${pct(b.risk)}: ${FrontierModel.describe(b.weights, f.ids, library)}")
+        }
+        println("six holdings: yours ${pct(f.yours.reward)} at ${pct(f.yours.risk)}, ${f.cloud.size} mixes, $ms ms")
+        val atRisk = f.best(Target.AT_YOUR_RISK)!!
+        assertTrue(atRisk.reward >= f.yours.reward && atRisk.risk <= f.yours.risk + 1e-12)
+        assertTrue(ms < 3000, "six holdings took $ms ms")
+    }
+
+    @Test
+    fun `a chart point names itself on hover`() {
+        val out = File("explorer/build/screenshots").apply { mkdirs() }
+        val scene = ImageComposeScene(600, 320, Density(1f)) {
+            androidx.compose.material3.MaterialTheme {
+                androidx.compose.material3.Surface {
+                    Chart(
+                        listOf(Line("", Palette.a, listOf(0.0 to 0.0, 1.0 to 1.0))),
+                        formatY = { pct(it, 0) },
+                        hover = listOf(HoverPoint(0.5, 0.5, "Your mix", "60% S&P 500\n40% US Treasury bond, 10-year", Palette.a)),
+                        dots = listOf(Dot("Your mix", 0.5, 0.5, Palette.a)),
+                    )
+                }
+            }
+        }
+        try {
+            scene.render(0)
+            // x: 56 + 0.5 × 532; y: 8 + (1.06 − 0.5) / 1.12 × 230 — the chart's own margins and padding.
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(323f, 124f))
+            scene.render(500_000_000)
+            File(out, "chart-hover.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
         }
     }
 
@@ -183,8 +235,8 @@ class ExplorerTest {
             }
         }
         // The frontier for a three-holding mix, by growth and by SAFEMAX.
-        for ((name, reward) in listOf("frontier-gold" to Reward.GROWTH, "frontier-gold-safemax" to Reward.SAFEMAX)) {
-            val a = (Analyzer.analyze(goldMix, Settings(), library) as Analyzer.Ok).analysis
+        for ((name, spec, reward) in listOf(Triple("frontier-gold", goldMix, Reward.GROWTH), Triple("frontier-gold-safemax", goldMix, Reward.SAFEMAX), Triple("frontier-six", sixMix, Reward.GROWTH))) {
+            val a = (Analyzer.analyze(spec, Settings(), library) as Analyzer.Ok).analysis
             val s = ImageComposeScene(1280, 1500, Density(1f)) {
                 androidx.compose.material3.MaterialTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) { FrontierQuestion(a, Settings(), library, reward) } } }
             }

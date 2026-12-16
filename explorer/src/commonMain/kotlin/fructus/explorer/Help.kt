@@ -303,7 +303,9 @@ object Help {
         listOf(
             p("Each gray dot is one mix of your holdings. Further right is more risk, higher is more reward."),
             p("The blue line joins the efficient mixes along the top-left edge of the cloud. A mix below the line could have had more reward for the same risk, or the same reward for less."),
-            p("The colored dots are each holding on its own, at 100%. The black dot is your mix. The green dot, when shown, is the best mix with no more risk than yours."),
+            p("The colored dots are each holding on its own, at 100%. The black dot is your mix. The green dot, when shown, is the best mix with no more risk than yours. The red dot is the best the table below is set to, when that is per unit of risk or the most reward."),
+            p("Point at any dot to see its mix, its reward and its risk."),
+            p("The lattice of mixes is coarser with more holdings: 1% steps for two, 2% for three, 12.5% for six. Each best mix is then refined, moving weight between pairs of holdings in 10%, 5%, 2% and 1% steps for as long as that helps, so a best is found to the whole percent whatever the lattice."),
             p("A cloud bulging up and to the left of the single holdings shows diversification at work: mixing things that do not move together gave a better trade than either one alone."),
         ),
     )

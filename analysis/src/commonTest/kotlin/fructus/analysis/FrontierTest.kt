@@ -22,6 +22,20 @@ class FrontierTest {
         assertEquals(100, Frontier.divisionsFor(3, 5151))
         assertEquals(50, Frontier.divisionsFor(3, 5000))
         assertEquals(10, Frontier.divisionsFor(6, 5000))
+        assertEquals(8, Frontier.divisionsFor(6, 2000))
+    }
+
+    @Test
+    fun `refining finds the best mix between the lattice's steps`() {
+        // Reward peaks at 37% in the first holding; the lattice of 20% steps can only offer 40%.
+        fun at(w: DoubleArray) = FrontierPoint(w, 0.0, -(w[0] - 0.37) * (w[0] - 0.37))
+        val start = at(doubleArrayOf(0.4, 0.6))
+        val refined = Frontier.refine(start, 0.2, ::at, { it.reward })
+        assertEquals(0.37, refined.weights[0], 1e-9)
+        assertEquals(1.0, refined.weights.sum(), 1e-9)
+        // A move that breaks the constraint is never taken.
+        val capped = Frontier.refine(start, 0.2, ::at, { -it.weights[0] }, feasible = { it.weights[0] >= 0.35 })
+        assertEquals(0.35, capped.weights[0], 1e-9)
     }
 
     @Test

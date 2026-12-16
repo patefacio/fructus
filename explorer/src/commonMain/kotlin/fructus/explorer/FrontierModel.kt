@@ -28,10 +28,22 @@ enum class Risk(val label: String, val phrase: String) {
 }
 
 /** Which mix the table of years calls the best. */
-enum class Target(val label: String, val tip: String) {
-    AT_YOUR_RISK("At your risk", "The most reward with no more risk than your mix."),
-    PER_RISK("Per unit of risk", "The most reward for each unit of risk: the mix an optimizer usually recommends."),
-    MOST("Most reward", "The most reward, whatever the risk."),
+enum class Target(val label: String, val title: String, val tip: String) {
+    AT_YOUR_RISK("At your risk", "Best at your risk", "The most reward with no more risk than your mix."),
+    PER_RISK("Per unit of risk", "Best per unit of risk", "The most reward for each unit of risk: the mix an optimizer usually recommends."),
+    MOST("Most reward", "Most reward", "The most reward, whatever the risk.");
+
+    /** How this target ranks a mix, and which mixes it may choose, given yours. */
+    fun score(p: FrontierPoint): Double = when (this) {
+        PER_RISK -> if (p.risk > 0.0) p.reward / p.risk else Double.NEGATIVE_INFINITY
+        else -> p.reward
+    }
+
+    fun allows(p: FrontierPoint, yours: FrontierPoint): Boolean = when (this) {
+        AT_YOUR_RISK -> p.risk <= yours.risk + 1e-12
+        PER_RISK -> p.risk > 0.0
+        MOST -> true
+    }
 }
 
 /** Your mix, and the best mixes by each [Target], over one choice of years. */
@@ -39,17 +51,20 @@ class WindowBest(val label: String, val yours: FrontierPoint, private val bests:
     fun best(target: Target): FrontierPoint? = bests[target]
 
     companion object {
-        /** Your own mix counts among the mixes tried, so no best is worse than yours when it sits between the lattice's steps. */
-        fun of(label: String, yours: FrontierPoint, lattice: List<FrontierPoint>): WindowBest {
+        /**
+         * The best on the lattice by each target, then refined in whole-percent steps between the
+         * lattice's (see [Frontier.refine]), so the answer does not hang on the lattice's step. Your
+         * own mix counts among those tried, so no best is worse than yours.
+         */
+        fun of(label: String, yours: FrontierPoint, lattice: List<FrontierPoint>, step: Double, evaluate: (DoubleArray) -> FrontierPoint?): WindowBest {
             val points = lattice + yours
             return WindowBest(
-            label, yours,
-            mapOf(
-                Target.AT_YOUR_RISK to Frontier.bestAtRisk(points, yours.risk),
-                Target.PER_RISK to points.filter { it.risk > 0.0 }.maxByOrNull { it.reward / it.risk },
-                Target.MOST to points.maxByOrNull { it.reward },
-            ),
-        )
+                label, yours,
+                Target.entries.associateWith { t ->
+                    points.filter { t.allows(it, yours) }.maxByOrNull { t.score(it) }
+                        ?.let { Frontier.refine(it, step, evaluate, t::score, { p -> t.allows(p, yours) }) }
+                },
+            )
         }
     }
 }
@@ -66,23 +81,26 @@ class FrontierResult(
     val reward: Reward,
     val risk: Risk,
     /** The step between mixes tried, in percent. */
-    val stepPercent: Int,
+    val stepPercent: Double,
     val cloud: List<FrontierPoint>,
     val efficient: List<FrontierPoint>,
     val yours: FrontierPoint,
     /** Each holding on its own, in the order of [ids]. */
     val alone: List<FrontierPoint>,
-    val best: FrontierPoint?,
     val windows: List<WindowBest>,
     /** Set when a holding at 0% covers fewer years than the others, so the frontier is on fewer years than the portfolio. */
     val narrowedFrom: IntRange?,
-)
+) {
+    /** The best mix over the whole span by `target`: the table's first row. */
+    fun best(target: Target): FrontierPoint? = windows.first().best(target)
+}
 
 object FrontierModel {
     /**
      * The most mixes tried, for the chart and for every row of the table alike, so the table's
      * first row is the chart's answer. Enough for a dense cloud, few enough to redraw at once in a
-     * browser: 2% steps for three holdings, 5% for four.
+     * browser: 2% steps for three holdings, 5% for four, 12.5% for six. Each best is then refined
+     * to the whole percent.
      */
     const val MAX_MIXES = 2000
 
@@ -110,21 +128,23 @@ object FrontierModel {
         val evaluate = { w: DoubleArray, win: Window -> point(w, win, a.spec.rebalancing, costs, reward, risk, settings) }
         val n = ids.size
         val divisions = Frontier.divisionsFor(n, MAX_MIXES)
-        val cloud = Frontier.lattice(n, divisions).mapNotNull { evaluate(it, whole) }
+        val step = 1.0 / divisions
+        val lattice = Frontier.lattice(n, divisions)
+        val cloud = lattice.mapNotNull { evaluate(it, whole) }
         val yours = evaluate(yoursWeights, whole) ?: return Problem("Your mix has no figure over these years.")
 
-        val lattice = Frontier.lattice(n, divisions)
         val windows = windowsOf(years, settings, reward).mapIndexedNotNull { i, (label, kept) ->
-            if (i == 0) return@mapIndexedNotNull WindowBest.of(label, yours, cloud)
+            if (i == 0) return@mapIndexedNotNull WindowBest.of(label, yours, cloud, step) { evaluate(it, whole) }
             val win = Window(ids, all, inflation, kept)
             val y = evaluate(yoursWeights, win) ?: return@mapIndexedNotNull null
-            WindowBest.of(label, y, lattice.mapNotNull { evaluate(it, win) })
+            WindowBest.of(label, y, lattice.mapNotNull { evaluate(it, win) }, step) { evaluate(it, win) }
         }
+        // The refined bests are mixes too, so the frontier line runs through them.
+        val refined = Target.entries.mapNotNull { windows.first().best(it) }
         return Ok(
             FrontierResult(
-                ids, years, reward, risk, 100 / divisions, cloud, Frontier.efficient(cloud), yours,
+                ids, years, reward, risk, 100.0 / divisions, cloud, Frontier.efficient(cloud + yours + refined), yours,
                 ids.indices.map { i -> evaluate(DoubleArray(n) { if (it == i) 1.0 else 0.0 }, whole)!! },
-                Frontier.bestAtRisk(cloud + yours, yours.risk),
                 windows,
                 years.takeIf { it != a.years }?.let { a.years },
             ),
@@ -178,9 +198,15 @@ object FrontierModel {
     }
 
     /** A mix written out, largest first, leaving out holdings under half a percent: "70% S&P 500, 30% Gold". */
-    fun describe(weights: DoubleArray, ids: List<String>, library: Library): String =
-        ids.indices.sortedByDescending { weights[it] }.filter { weights[it] >= 0.005 }
-            .joinToString(", ") { "${fmt(weights[it] * 100, 0)}% ${shortName(ids[it], library)}" }
+    fun describe(weights: DoubleArray, ids: List<String>, library: Library, separator: String = ", "): String =
+        ids.indices.sortedByDescending { weights[it] }.filter { weights[it] >= 0.0005 }
+            .joinToString(separator) { "${percentText(weights[it])} ${shortName(ids[it], library)}" }
+
+    /** A weight in percent, whole unless it is not: "62%", "12.5%". */
+    fun percentText(w: Double): String {
+        val pct = w * 100
+        return if (kotlin.math.abs(pct - kotlin.math.round(pct)) < 0.05) "${fmt(pct, 0)}%" else "${fmt(pct, 1)}%"
+    }
 
     /**
      * A series' title without what the data sources table already says: its publisher in
