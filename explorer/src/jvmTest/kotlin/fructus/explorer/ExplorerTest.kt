@@ -270,6 +270,32 @@ class ExplorerTest {
 
     private data class Quad(val name: String, val q: Question, val x: Float, val y: Float)
 
+    /** The comparison card's figures, which the page computes on load, against the analysis module's Bengen rerun. */
+    @Test
+    fun `the Bengen card shows the rerun`() {
+        val bengen = bengenPortfolio(library)!!
+        val end = safemaxOf(bengen, fructus.analysis.FlowTiming.END_OF_YEAR, library)!!
+        val start = safemaxOf(bengen, fructus.analysis.FlowTiming.START_OF_YEAR, library)!!
+        kotlin.test.assertEquals("4.10%", pct(end.first))
+        kotlin.test.assertEquals("3.98%", pct(start.first))
+        kotlin.test.assertEquals(1966, end.second)
+        kotlin.test.assertEquals(1966, start.second)
+        val out = File("explorer/build/screenshots").apply { mkdirs() }
+        val scene = ImageComposeScene(1140, 900, Density(1f)) {
+            plusauri.ui.PlusauriTheme(isDarkTheme = false) {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(24.dp)) { Comparisons(library, initiallyExpanded = true) { _, _ -> } }
+                }
+            }
+        }
+        try {
+            scene.render(0)
+            File(out, "comparisons.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test
     fun `each question renders`() {
         val out = File("explorer/build/screenshots").apply { mkdirs() }

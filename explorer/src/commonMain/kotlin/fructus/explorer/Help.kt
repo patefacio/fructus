@@ -127,6 +127,16 @@ object Help {
         ),
     )
 
+    val comparisons = HelpTopic(
+        "Where these come from", "Bengen and Simba's spreadsheet",
+        listOf(
+            p("William Bengen's 1994 study, \"Determining Withdrawal Rates Using Historical Data\" (Journal of Financial Planning), found that half stocks and half intermediate Treasuries would have sustained 4.15% of the starting balance, rising with inflation, through every 30-year retirement from 1926. His examples and later charts withdraw at the end of each year. His 2025 book, A Richer Retirement, raises the figure to 4.7% with more asset classes."),
+            p("The figures here are found as How it's found describes, from the series under Data sources: the S&P 500 and the 10-year bond from Damodaran's table, the 5-year Treasury rebuilt from Federal Reserve yields, and CPI-U for inflation. They are computed when the page loads, so they move only when the data does."),
+            p("Simba's backtesting spreadsheet is a free workbook maintained by the Bogleheads community, with about 120 spliced series of yearly returns from 1871. fructus rebuilds its calculations, not its data: SimbaCheckTest, in the fructus repository, reads a copy of the workbook (Rev25c) and recomputes 281 of its figures, which agree to about 1e-14."),
+            p("The cross-check and the reader for your own copy are described in the fructus README: https://github.com/plusauri/fructus"),
+        ),
+    )
+
     val safemax = HelpTopic(
         "How it's found", "How SAFEMAX is found",
         listOf(
@@ -139,6 +149,7 @@ object Help {
                 "For each retirement, find the most it could have paid: the yearly withdrawal, rising with inflation, that leaves exactly nothing after its final year.",
                 "SAFEMAX is the lowest of those. The year shown is when that worst retirement began.",
             ),
+            p("Bengen withdraws at the end of each year, after a year of returns; this page starts at the start of each year, as Simba's spreadsheet does, which reads a little lower for the same mix. Change it under Years and retirements."),
             p("The 5th percentile is a rate that 95% of the retirements would have sustained. Some studies use it as the \"safe\" rate, since SAFEMAX rests on a single worst case. The median is the rate half of them would have sustained."),
         ),
     )

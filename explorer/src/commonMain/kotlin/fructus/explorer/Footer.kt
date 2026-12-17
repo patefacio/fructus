@@ -50,10 +50,16 @@ private val GitHubInk = Color(0xFF24292F)
 @Composable
 internal fun LinkChip(label: String, url: String, tip: String, dark: Boolean = false, mark: (@Composable () -> Unit)? = null) {
     val uri = LocalUriHandler.current
+    PillChip(label, tip, dark, mark) { uri.openUri(url) }
+}
+
+/** The pill [LinkChip] draws, for any action: a white pill with a primary label, or a dark one. */
+@Composable
+internal fun PillChip(label: String, tip: String, dark: Boolean = false, mark: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     HoverTooltip(tip) {
         Surface(
-            onClick = { uri.openUri(url) },
+            onClick = onClick,
             shape = RoundedCornerShape(50),
             color = if (dark) GitHubInk else Color.White,
             border = if (dark) null else BorderStroke(1.dp, scheme.outlineVariant),
@@ -115,18 +121,29 @@ private fun linked(text: String): AnnotatedString = buildAnnotatedString {
     append(text.substring(at))
 }
 
+/** A white card on the paper page, titled; the footer's and the comparison's. [overline] sits above the title, small. */
 @Composable
-private fun FooterCard(title: String, content: @Composable () -> Unit) {
+internal fun PaperCard(title: String, modifier: Modifier = Modifier, overline: String? = null, titleColor: Color = Color.Unspecified, content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = Color.White,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            overline?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelSmall, color = muted(), fontWeight = FontWeight.SemiBold) }
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = titleColor)
             content()
         }
+    }
+}
+
+/** A line of a list, after a dot in the brand blue. */
+@Composable
+internal fun BulletLine(text: AnnotatedString, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("•", color = Palette.a, style = style)
+        Text(text, style = style)
     }
 }
 
@@ -142,19 +159,14 @@ internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
     val credits = used.map { it.attribution.removePrefix("Data: ").removePrefix("Source: ") }.filter { it.isNotEmpty() }.distinct()
     Row(horizontalArrangement = Arrangement.spacedBy(InnerGap), verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
-            FooterCard("Credits") {
+            PaperCard("Credits") {
                 Text("The yearly returns on this page come from these sources, with thanks to the people who publish them.", style = MaterialTheme.typography.bodyMedium, color = muted())
-                credits.forEach { c ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("•", color = Palette.a)
-                        Text(linked(c), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                credits.forEach { c -> BulletLine(linked(c)) }
                 Text("Every series, with its license and source, is listed under Data sources above.", style = MaterialTheme.typography.bodySmall, color = muted())
             }
         }
         Column(Modifier.weight(1f)) {
-            FooterCard("Replay your whole plan") {
+            PaperCard("Replay your whole plan") {
                 Text(
                     "This explorer shows a portfolio's history. Tutilis replays a whole household plan through these same years, with its taxes, income and spending.",
                     style = MaterialTheme.typography.bodyMedium,

@@ -71,11 +71,21 @@ Withdrawal rates are a fixed real amount, as a fraction of the starting balance,
 returns (`ReturnSeries.real(cpi)`). Everything is computed from annual returns: what happens
 inside a year is not seen.
 
-**Bengen, rerun.** Half the S&P 500 and half 5-year Treasuries, rebalanced yearly, over every
-30-year period from 1954: SAFEMAX 3.98% with withdrawals at the start of each year and 4.10% at
-the end, both from 1966. Bengen's 1994 study found 4.15%, with the worst starts in the mid-1960s.
-With 10-year Treasuries from 1928 it is 3.67%, also from 1966. See
-[BengenTest](analysis/src/jvmTest/kotlin/fructus/analysis/BengenTest.kt).
+**Bengen, rerun.** His classic case: half the S&P 500 and half intermediate Treasuries, rebalanced
+yearly, over every 30-year retirement. His 1994 study withdraws at the end of each year, after a
+year of returns; the explorer and Simba's spreadsheet withdraw at the start, which reads lower.
+
+| | End of year | Start of year | Worst start |
+|---|---:|---:|---:|
+| Bengen, 1994 (Ibbotson series, from 1926) | **4.15%** | | mid-1960s |
+| fructus: S&P 500 + 5-year Treasury (from 1954) | **4.10%** | 3.98% | 1966 |
+| fructus: S&P 500 + 10-year Treasury bond (from 1928) | 3.76% | 3.67% | 1966 |
+
+The 0.05 points left are the data: his Ibbotson (SBBI) series against a 5-year Treasury rebuilt
+from Federal Reserve yields. His later 4.5% and 4.7% add asset classes (small companies,
+international stocks) that need series not yet public. See
+[BengenTest](analysis/src/jvmTest/kotlin/fructus/analysis/BengenTest.kt); the explorer shows the
+same comparison under "For readers of Bengen and Simba's spreadsheet", computed from its own data.
 
 **From the command line.** Back-test any built series, public or local:
 
@@ -93,7 +103,9 @@ spreadsheet in `~/.fructus/inputs/simba/`, `SimbaCheckTest` recomputes its figur
 returns: each series' growth rate, volatility and Sharpe ratio, and every portfolio on
 Compare_Portfolios (growth rates, volatility, downside and upside deviation, drawdown, Ulcer index,
 Sharpe, Sortino, Ulcer performance, both withdrawal rates and their percentiles across 30-year
-periods). On Rev25c all 281 figures agree to about 1e-14. The test is skipped without a copy.
+periods). On Rev25c all 281 figures (185 on Analyze_Series, 96 on Compare_Portfolios) agree to
+about 1e-14, which also shows the spreadsheet withdraws at the start of each year. The test is
+skipped without a copy.
 
 ## Explorer
 

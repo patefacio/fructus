@@ -148,7 +148,7 @@ internal fun AnswerCard(
 }
 
 @Composable
-private fun StatTile(s: Stat) {
+internal fun StatTile(s: Stat) {
     val scheme = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(10.dp), color = scheme.primaryContainer.copy(alpha = 0.55f)) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).widthIn(min = 120.dp)) {

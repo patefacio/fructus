@@ -24,6 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -100,8 +104,11 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
     var settings by remember { mutableStateOf(Settings()) }
     val resultA = remember(a, settings) { Analyzer.analyze(a, settings, library) }
     val resultB = remember(b, settings) { Analyzer.analyze(b, settings, library) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var answerAt by remember { mutableStateOf(0) }
 
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 1140.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
             PageHeader()
             Spacer(Modifier.height(StepGap))
@@ -119,7 +126,7 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
                 SettingsSection(settings, question) { settings = it }
             }
             Spacer(Modifier.height(StepGap))
-            StepTitle(3, "The answer")
+            Box(Modifier.onGloballyPositioned { answerAt = it.positionInParent().y.toInt() }) { StepTitle(3, "The answer") }
             when (question) {
                 Question.SPEND -> Outcome(resultA) { Spend(it, settings, library) { scaled -> a = a.copy(scaled = scaled) } }
                 Question.STAND -> Outcome(resultA) { Stand(it) }
@@ -127,6 +134,13 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
                 Question.FRONTIER -> Outcome(resultA) { FrontierQuestion(it, settings, library) }
             }
             Spacer(Modifier.height(StepGap * 2))
+            Comparisons(library) { spec, s ->
+                a = spec
+                settings = s
+                question = Question.SPEND
+                scope.launch { scroll.animateScrollTo(answerAt) }
+            }
+            Spacer(Modifier.height(CollapsibleStackGap + 4.dp))
             SourceRows.Table(library)
             Spacer(Modifier.height(InnerGap))
             Footer(library, listOf(a, b).takeIf { question == Question.TILT } ?: listOf(a))
