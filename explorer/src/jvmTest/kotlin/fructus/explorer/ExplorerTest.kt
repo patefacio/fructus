@@ -198,7 +198,7 @@ class ExplorerTest {
                     Chart(
                         listOf(Line("", Palette.a, listOf(0.0 to 0.0, 1.0 to 1.0))),
                         formatY = { pct(it, 0) },
-                        hover = listOf(HoverPoint(0.5, 0.5, "Your mix", { "60% S&P 500\n40% US Treasury bond, 10-year" }, Palette.a)),
+                        hover = listOf(HoverPoint(0.5, 0.5, "Your mix", { TipBody(TipGroup("The mix", listOf(TipRow("S&P 500", "60%", Palette.a), TipRow("Treasury 10-yr", "40%", Palette.b))), TipGroup(null, listOf(TipRow("Growth after inflation", "5.15%", strong = true)))) }, Palette.a)),
                         dots = listOf(Dot("Your mix", 0.5, 0.5, Palette.a)),
                     )
                 }
@@ -222,25 +222,53 @@ class ExplorerTest {
             // makes the card bigger and the kit remembers the size for this chart's next card.
             val move = androidx.compose.ui.input.pointer.PointerEventType.Move
             fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
-            scene.sendPointerEvent(move, at(250f, 90f))
+            scene.sendPointerEvent(move, at(200f, 180f))
             scene.render(2_600_000_000)
-            scene.sendPointerEvent(move, at(295f, 108f))
+            scene.sendPointerEvent(move, at(337f, 249f))
             scene.render(2_700_000_000)
             File(out, "chart-hover-grip.png").writeBytes(scene.render(2_800_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at(295f, 108f), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at(337f, 249f), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
             for (i in 1..10) {
-                scene.sendPointerEvent(move, at(295f + 12f * i, 108f + 8f * i), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
+                scene.sendPointerEvent(move, at(337f + 12f * i, 249f), buttons = androidx.compose.ui.input.pointer.PointerButtons(isPrimaryPressed = true))
                 scene.render(2_800_000_000L + i * 20_000_000L)
             }
-            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at(415f, 188f))
+            scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at(457f, 249f))
             File(out, "chart-hover-resized.png").writeBytes(scene.render(3_200_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
             val size = plusauri.ui.HoverCardSizes["fructus:chart"]
             println("resized card: $size")
-            assertTrue(size != null && size.width.value > 320f, "the card was resized: $size")
+            assertTrue(size != null && size.width.value > 360f, "the card was resized: $size")
         } finally {
             scene.close()
         }
     }
+
+    /** Every chart on the page opens a card on hover; each is saved, to read. Points are where the 1280-wide page draws them. */
+    @Test
+    fun `every chart opens a hover card`() {
+        val out = File("explorer/build/screenshots").apply { mkdirs() }
+        for ((name, q, x, y) in listOf(
+            Quad("mix", Question.SPEND, 762f, 1080f),
+            Quad("retirements", Question.SPEND, 720f, 1450f),
+            Quad("growth", Question.STAND, 693f, 1000f),
+            Quad("underwater", Question.STAND, 667f, 1307f),
+            Quad("telltale", Question.TILT, 667f, 1680f),
+            Quad("tilt-retirements", Question.TILT, 667f, 2027f),
+            Quad("frontier", Question.FRONTIER, 536f, 1067f),
+        )) {
+            val scene = ImageComposeScene(1280, 2400, Density(1f)) { ExplorerApp(library, initialQuestion = q) }
+            try {
+                scene.render(0)
+                scene.render(500_000_000)
+                scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, androidx.compose.ui.geometry.Offset(x, y))
+                scene.render(700_000_000)
+                File(out, "hover-$name.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    private data class Quad(val name: String, val q: Question, val x: Float, val y: Float)
 
     @Test
     fun `each question renders`() {

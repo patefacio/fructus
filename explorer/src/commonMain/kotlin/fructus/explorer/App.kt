@@ -336,6 +336,9 @@ private fun Spend(a: Analysis, settings: Settings, library: Library, onScaled: (
             formatY = { pct(it, 1) },
             bars = true,
             rules = listOf(Rule("SAFEMAX ${pct(worst.maximumWithdrawalRate)}", worst.maximumWithdrawalRate, Palette.negative)),
+            hover = a.periods.map { p -> retirementPoint(p, worst.maximumWithdrawalRate, if (p === worst) Palette.negative else Palette.a) },
+            hoverAlong = true,
+            hoverSizeKey = "fructus:retirements",
         )
     }
 }
@@ -401,6 +404,9 @@ private fun MixChartBody(a: Analysis, library: Library, onScaled: (Set<String>) 
             formatY = { pct(it, 1) },
             formatX = { "${it.toInt()}%" },
             marker = a.currentScaledPercent?.toDouble(),
+            hover = sweep.map { pt -> sweepPoint(pt, a, holdings, chosenIds, name) },
+            hoverAlong = true,
+            hoverSizeKey = "fructus:mix",
         )
     } ?: Text(
         "Add a second holding to see how the mix matters.",
@@ -435,12 +441,52 @@ private fun Stand(a: Analysis) {
             listOf(Line("After inflation", Palette.a, years.zip(real.toList())), Line("Before inflation", Palette.reference, years.zip(nominal.toList()), dashed = true)),
             formatY = { fmt(it, if (it < 10) 1 else 0) },
             logY = true,
+            hover = years.indices.map { i ->
+                HoverPoint(years[i], real[i], "End of ${years[i].toInt()}", {
+                    TipBody(
+                        TipGroup(
+                            "1 at the end of ${years.first().toInt()} had grown to",
+                            listOf(
+                                TipRow("After inflation", fmt(real[i], 2), Palette.a, strong = true),
+                                TipRow("Before inflation", fmt(nominal[i], 2), Palette.reference),
+                            ),
+                        ),
+                        yearGroup(a, years[i].toInt()),
+                    )
+                }, Palette.a)
+            },
+            hoverAlong = true,
+            hoverSizeKey = "fructus:growth",
         )
     }
     var peak = 1.0
-    val under = real.map { v -> peak = maxOf(peak, v); v / peak - 1.0 }
+    var peakAt = 0
+    val highAt = IntArray(real.size)
+    val under = real.mapIndexed { i, v -> if (v >= peak) { peak = v; peakAt = i }; highAt[i] = peakAt; v / peak - 1.0 }
     Section("How far below its high, each year", Help.underwater) {
-        Chart(listOf(Line("", Palette.negative, years.zip(under))), formatY = { pct(it, 0) }, zeroLine = true)
+        Chart(
+            listOf(Line("", Palette.negative, years.zip(under))),
+            formatY = { pct(it, 0) },
+            zeroLine = true,
+            hover = years.indices.map { i ->
+                HoverPoint(years[i], under[i], "End of ${years[i].toInt()}", {
+                    val atHigh = highAt[i] == i
+                    TipBody(
+                        TipGroup(
+                            null,
+                            listOfNotNull(
+                                TipRow("Below its high", if (atHigh) "at a new high" else pct(under[i], 1), Palette.negative, strong = true),
+                                TipRow("The high was set at the end of", "${years[highAt[i]].toInt()}").takeIf { !atHigh },
+                                TipRow("Years below the high so far", "${i - highAt[i]}").takeIf { !atHigh },
+                            ),
+                        ),
+                        yearGroup(a, years[i].toInt()),
+                    )
+                }, Palette.negative)
+            },
+            hoverAlong = true,
+            hoverSizeKey = "fructus:underwater",
+        )
     }
     Section("The deepest falls", Help.fallsTable) {
         Table(
@@ -492,7 +538,37 @@ private fun Tilt(oa: Analyzer.Outcome, ob: Analyzer.Outcome) {
             )
         }
         Section("Telltale: ${a0.spec.name} relative to ${b0.spec.name}", Help.telltale) {
-            Chart(listOf(Line("", Palette.a, xs.zip(ga.indices.map { ga[it] / gb[it] }))), formatY = { fmt(it, 2) }, rules = listOf(Rule("even", 1.0)))
+            Chart(
+                listOf(Line("", Palette.a, xs.zip(ga.indices.map { ga[it] / gb[it] }))),
+                formatY = { fmt(it, 2) },
+                rules = listOf(Rule("even", 1.0)),
+                hover = xs.indices.map { i ->
+                    val ratio = ga[i] / gb[i]
+                    HoverPoint(xs[i], ratio, "End of ${xs[i].toInt()}", {
+                        TipBody(
+                            TipGroup(
+                                "1 at the end of ${years.first - 1} had grown to, after inflation",
+                                listOf(
+                                    TipRow("Portfolio ${a0.spec.name}", fmt(ga[i], 2), Palette.a),
+                                    TipRow("Portfolio ${b0.spec.name}", fmt(gb[i], 2), Palette.b),
+                                ),
+                            ),
+                            TipGroup(
+                                null,
+                                listOf(
+                                    TipRow("${a0.spec.name} ÷ ${b0.spec.name}", fmt(ratio, 2), strong = true),
+                                    TipRow(
+                                        "So far, ${if (ratio >= 1.0) a0.spec.name else b0.spec.name} is ahead by",
+                                        pct(kotlin.math.abs(if (ratio >= 1.0) ratio - 1.0 else 1.0 / ratio - 1.0), 0),
+                                    ),
+                                ),
+                            ),
+                        )
+                    }, Palette.a)
+                },
+                hoverAlong = true,
+                hoverSizeKey = "fructus:telltale",
+            )
         }
         val pa = narrow(a0, years).periods
         val pb = narrow(b0, years).periods
@@ -504,11 +580,95 @@ private fun Tilt(oa: Analyzer.Outcome, ob: Analyzer.Outcome) {
                         Line("Portfolio ${b0.spec.name}", Palette.b, pb.map { it.startYear.toDouble() to it.maximumWithdrawalRate }),
                     ),
                     formatY = { pct(it, 1) },
+                    hover = run {
+                        val byYear = pb.associateBy { it.startYear }
+                        pa.mapNotNull { p -> byYear[p.startYear]?.let { q -> p to q } }.map { (p, q) ->
+                            HoverPoint(p.startYear.toDouble(), maxOf(p.maximumWithdrawalRate, q.maximumWithdrawalRate), "Retirement starting ${p.startYear}", {
+                                val d = p.maximumWithdrawalRate - q.maximumWithdrawalRate
+                                TipBody(
+                                    TipGroup(
+                                        "The most it could withdraw each year, ${p.startYear}–${p.endYear}",
+                                        listOf(
+                                            TipRow("Portfolio ${a0.spec.name}", pct(p.maximumWithdrawalRate), Palette.a, strong = d >= 0),
+                                            TipRow("Portfolio ${b0.spec.name}", pct(q.maximumWithdrawalRate), Palette.b, strong = d < 0),
+                                            TipRow("${if (d >= 0) a0.spec.name else b0.spec.name} could withdraw more by", pct(kotlin.math.abs(d))),
+                                        ),
+                                    ),
+                                    TipGroup(
+                                        "Growth a year after inflation, with nothing withdrawn",
+                                        listOf(
+                                            TipRow("Portfolio ${a0.spec.name}", pct(p.realCagr), Palette.a),
+                                            TipRow("Portfolio ${b0.spec.name}", pct(q.realCagr), Palette.b),
+                                        ),
+                                    ),
+                                )
+                            })
+                        }
+                    },
+                    hoverAlong = true,
+                    hoverSizeKey = "fructus:tilt-retirements",
                 )
             }
         }
     }
 }
+
+/** A bar of the retirements chart: what that retirement could withdraw, against SAFEMAX. */
+private fun retirementPoint(p: fructus.analysis.PeriodResult, safemax: Double, color: Color) =
+    HoverPoint(p.startYear.toDouble(), p.maximumWithdrawalRate, "Retirement starting ${p.startYear}", {
+        val worst = p.maximumWithdrawalRate <= safemax
+        TipBody(
+            TipGroup(
+                "${p.startYear}–${p.endYear}, after inflation",
+                listOfNotNull(
+                    TipRow("The most it could withdraw each year", pct(p.maximumWithdrawalRate), color, strong = true),
+                    TipRow("Above SAFEMAX by", pct(p.maximumWithdrawalRate - safemax)).takeIf { !worst },
+                    TipRow("Growth a year, nothing withdrawn", pct(p.realCagr)),
+                ),
+            ),
+            note = "The worst retirement of all: its rate is SAFEMAX.".takeIf { worst },
+        )
+    }, color)
+
+/** A step of the mix chart: the mix at that share, and what it would have allowed. */
+private fun sweepPoint(pt: SweepPoint, a: Analysis, holdings: List<Holding>, chosenIds: Set<String>, name: (String) -> String): HoverPoint {
+    val up = holdings.filter { it.id in chosenIds }
+    val down = holdings.filterNot { it.id in chosenIds }
+    val upTotal = up.sumOf { it.percent }
+    val downTotal = down.sumOf { it.percent }
+    val yours = pt.scaledPercent == a.currentScaledPercent
+    return HoverPoint(pt.scaledPercent.toDouble(), pt.safemax, if (yours) "Your mix" else "${pt.scaledPercent}% in the chosen holdings", {
+        TipBody(
+            TipGroup(
+                "The mix",
+                holdings.mapNotNull { h ->
+                    val w = if (h.id in chosenIds) h.percent / upTotal * pt.scaledPercent else h.percent / downTotal * (100 - pt.scaledPercent)
+                    val i = a.spec.holdings.indexOfFirst { it.id == h.id }
+                    if (w < 0.05) null else w to TipRow(name(h.id), FrontierModel.percentText(w / 100.0), Palette.holding(i))
+                }.sortedByDescending { it.first }.map { it.second },
+            ),
+            TipGroup(
+                "The most each year could have withdrawn",
+                listOf(
+                    TipRow("SAFEMAX (worst retirement)", pct(pt.safemax), Palette.a, strong = true),
+                    TipRow("5th percentile", pct(pt.fifthPercentile), Palette.c),
+                    TipRow("Median", pct(pt.median), Palette.b),
+                ),
+            ),
+        )
+    }, if (yours) Color(0xFF222222) else Palette.a)
+}
+
+/** That year's own returns, for a card on a chart by year. The first point, before any return, has none. */
+private fun yearGroup(a: Analysis, year: Int): TipGroup? =
+    if (year < a.real.firstYear || year > a.real.lastYear) null
+    else TipGroup(
+        "Return in $year",
+        listOf(
+            TipRow("After inflation", pct(a.real[year], 1)),
+            TipRow("Before inflation", pct(a.nominal[year], 1)),
+        ),
+    )
 
 /** An analysis cut to `years`, so two portfolios are compared on the same span. */
 private fun narrow(a: Analysis, years: IntRange): Analysis {

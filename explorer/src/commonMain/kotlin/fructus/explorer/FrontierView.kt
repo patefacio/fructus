@@ -113,19 +113,32 @@ private fun FrontierChart(f: FrontierResult, library: Library, target: Target, b
     fun name(i: Int) = FrontierModel.shortName(f.ids[i], library)
     // The table's own best gets a dot too, so its rows and the chart point at the same mix.
     val tableBest = f.best(target)?.takeIf { target != Target.AT_YOUR_RISK }
-    fun card(p: FrontierPoint): () -> String = {
+    fun card(p: FrontierPoint): () -> TipBody = {
         val g = f.growth(p.weights)
-        buildString {
-            append(FrontierModel.describe(p.weights, f.ids, library, separator = "\n"))
-            append("\n\n")
-            if (f.reward == Reward.SAFEMAX) append("SAFEMAX: ${pct(p.reward)}\n")
-            append("Growth after inflation, geometric mean: ${pct(g.real)} a year\n")
-            append("Growth before inflation, geometric mean: ${pct(g.nominal)} a year\n")
-            append("Inflation, geometric mean: ${pct(g.inflation)} a year\n")
-            append("Average year after inflation, arithmetic mean: ${pct(g.averageReal)}\n")
-            append("${f.risk.phrase.replaceFirstChar { it.uppercase() }}: ${pct(p.risk)}\n")
-            append("${f.reward.short.replaceFirstChar { it.uppercase() }} per unit of risk: ${perRisk(p)}")
-        }
+        TipBody(
+            TipGroup(
+                "The mix",
+                f.ids.indices.sortedByDescending { p.weights[it] }.filter { p.weights[it] >= 0.0005 }
+                    .map { TipRow(name(it), FrontierModel.percentText(p.weights[it]), Palette.holding(it)) },
+            ),
+            TipGroup(
+                "Growth a year, geometric mean",
+                listOf(
+                    TipRow("After inflation", pct(g.real), strong = f.reward == Reward.GROWTH),
+                    TipRow("Before inflation", pct(g.nominal)),
+                    TipRow("Inflation", pct(g.inflation)),
+                ),
+            ),
+            TipGroup(
+                "Reward and risk, after inflation",
+                listOfNotNull(
+                    TipRow("SAFEMAX", pct(p.reward), strong = true).takeIf { f.reward == Reward.SAFEMAX },
+                    TipRow("Average year (arithmetic mean)", pct(g.averageReal), strong = f.reward == Reward.AVERAGE),
+                    TipRow(f.risk.phrase.replaceFirstChar { it.uppercase() }, pct(p.risk), strong = true),
+                    TipRow("${f.reward.short.replaceFirstChar { it.uppercase() }} per unit of risk", perRisk(p)),
+                ),
+            ),
+        )
     }
     val hover = buildList {
         f.cloud.forEach { add(HoverPoint(it.risk, it.reward, "A mix", card(it))) }
@@ -144,6 +157,8 @@ private fun FrontierChart(f: FrontierResult, library: Library, target: Target, b
         formatX = { pct(it, 1) },
         hover = hover,
         hoverSizeKey = "fructus:frontier",
+        // Room for the card's eleven rows inside the plot.
+        height = 340.dp,
         dots = f.alone.mapIndexed { i, p -> Dot(name(i), p.risk, p.reward, Palette.holding(i)) } +
             listOfNotNull(
                 // Red, a color no holding uses, so it never reads as one of them.

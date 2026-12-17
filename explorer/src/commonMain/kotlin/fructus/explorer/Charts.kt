@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
 import plusauri.ui.ChartTipCopyLatchMs
 import plusauri.ui.ClosingJudgeMinPx
-import plusauri.ui.CopyableTooltipBody
 import plusauri.ui.HoverCardSizes
 import plusauri.ui.TooltipCardResize
 import androidx.compose.ui.unit.DpSize
@@ -95,7 +94,7 @@ class Line(val label: String, val color: Color, val points: List<Pair<Double, Do
  * When several are near the pointer, the highest [priority] wins, then the nearest, so a named dot
  * wins over the cloud under it.
  */
-class HoverPoint(val x: Double, val y: Double, val title: String, val detail: () -> String, val accent: Color? = null, val priority: Int = 0)
+class HoverPoint(val x: Double, val y: Double, val title: String, val detail: () -> TipBody, val accent: Color? = null, val priority: Int = 0)
 
 /** Where the last drawing put its axes, so the pointer can be matched to a point between frames. */
 private class ChartMapping {
@@ -109,6 +108,10 @@ private class ChartMapping {
             val d = dx * dx + dy * dy
             if (d <= radius * radius) p to d else null
         }.minWithOrNull(compareByDescending<Pair<HoverPoint, Float>> { it.first.priority }.thenBy { it.second })?.first
+
+    /** The point whose x is nearest the pointer's, wherever the pointer is up or down: a year on a line or bar chart. */
+    fun nearestAlong(points: List<HoverPoint>, at: Offset, reach: Float): HoverPoint? =
+        points.minByOrNull { abs(toX(it.x) - at.x) }?.takeIf { abs(toX(it.x) - at.x) <= reach }
 }
 
 /** One point to mark and name on the chart, such as a portfolio on a frontier. */
@@ -136,6 +139,13 @@ fun Chart(
     hover: List<HoverPoint> = emptyList(),
     /** The [HoverCardSizes] slot a reader's resize of this chart's card is remembered in. */
     hoverSizeKey: String = "fructus:chart",
+    /**
+     * Match the pointer to the point at the nearest x, wherever it is up or down, and mark it with
+     * a hairline: one card per year on a line or bar chart, instead of one per dot.
+     */
+    hoverAlong: Boolean = false,
+    /** The plot's height; taller for a chart whose cards carry many rows. */
+    height: androidx.compose.ui.unit.Dp = 260.dp,
 ) {
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF555555))
@@ -144,17 +154,18 @@ fun Chart(
     val tip = remember { ChartHover(scope) }
     val points by rememberUpdatedState(hover)
     val radius = with(LocalDensity.current) { 10.dp.toPx() }
+    val reach = with(LocalDensity.current) { 24.dp.toPx() }
     val hovered = tip.target
     Column(modifier) {
       // Above the legend, so a card that runs past the chart's foot is not drawn under it.
       Box(
-        Modifier.fillMaxWidth().height(260.dp).zIndex(1f).then(
+        Modifier.fillMaxWidth().height(height).zIndex(1f).then(
             if (hover.isEmpty()) Modifier else Modifier.pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         val e = awaitPointerEvent()
                         val at = e.changes.firstOrNull()?.position
-                        if (e.type == PointerEventType.Exit || at == null) tip.exit() else tip.move(at, mapping.nearest(points, at, radius))
+                        if (e.type == PointerEventType.Exit || at == null) tip.exit() else tip.move(at, if (hoverAlong) mapping.nearestAlong(points, at, reach) else mapping.nearest(points, at, radius))
                     }
                 }
             },
@@ -243,6 +254,7 @@ fun Chart(
                 drawText(layout, topLeft = at)
             }
             hovered?.let { hp ->
+                if (hoverAlong) drawLine(Color(0x55222222), Offset(x(hp.x), top), Offset(x(hp.x), top + h))
                 drawCircle(Color(0xFF222222), 7.dp.toPx(), Offset(x(hp.x), y(hp.y)), style = Stroke(width = 1.5.dp.toPx()))
             }
         }
@@ -361,10 +373,10 @@ private fun BoxScope.HoverCard(p: HoverPoint, at: Offset, tip: ChartHover, sizeK
                 frosted = true,
                 frostedTint = if (tip.latched) tipFrozenFill(Color.White) else null,
                 frostedAlpha = if (tip.latched) 1f else null,
-                maxWidth = 300.dp,
+                maxWidth = 340.dp,
                 selectable = true,
                 resize = resize,
-            ) { CopyableTooltipBody(p.title, remember(p) { p.detail() }, accent = p.accent) }
+            ) { ChartTipBody(p.title, remember(p) { p.detail() }, accent = p.accent) }
         },
         modifier = Modifier.matchParentSize(),
     ) { measurables, constraints ->
