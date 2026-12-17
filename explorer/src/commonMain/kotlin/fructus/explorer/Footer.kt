@@ -3,8 +3,6 @@ package fructus.explorer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,26 +27,28 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import plusauri.ui.HoverTooltip
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import fructus.explorer.resources.Res
+import fructus.explorer.resources.plusauri_logo
+import fructus.explorer.resources.tutilis_logo
+import org.jetbrains.compose.resources.painterResource
 
 const val FRUCTUS_REPO_URL = "https://github.com/patefacio/fructus"
-
-/** The Plusauri pages the footer points to: the planner, what it does, the free lessons, the download. */
-private val PlusauriLinks = listOf(
-    Triple("Tutilis", TUTILIS_URL, "The household financial planner that shows its work"),
-    Triple("Features", "$TUTILIS_URL/features", "What the planner does"),
-    Triple("Learning Center", "$TUTILIS_URL/learn", "Free lessons, each with a plan you can open"),
-    Triple("Download", "$TUTILIS_URL/download", "Try it on your own computer"),
-)
 
 /** GitHub's own near-black, so the chip reads as GitHub at a glance. */
 private val GitHubInk = Color(0xFF24292F)
 
 /**
- * A pill that opens a page in a new tab. [dark] fills it, for the one link that should stand out
- * (the code on GitHub); the rest are outlined.
+ * A pill that opens a page in a new tab, with an optional [mark] before its label. [dark] fills it,
+ * for the link that should stand out (the code on GitHub).
  */
 @Composable
-internal fun LinkChip(label: String, url: String, tip: String, dark: Boolean = false) {
+internal fun LinkChip(label: String, url: String, tip: String, dark: Boolean = false, mark: (@Composable () -> Unit)? = null) {
     val uri = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
     HoverTooltip(tip) {
@@ -59,19 +59,45 @@ internal fun LinkChip(label: String, url: String, tip: String, dark: Boolean = f
             border = if (dark) null else BorderStroke(1.dp, scheme.outlineVariant),
             modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
         ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (dark) Color.White else scheme.primary,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = if (mark != null) 10.dp else 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                mark?.invoke()
+                Text(label, style = MaterialTheme.typography.labelLarge, color = if (dark) Color.White else scheme.primary)
+            }
         }
     }
 }
 
+/**
+ * GitHub's mark, drawn from its path (Octicons "mark-github", MIT) rather than set as a character:
+ * no font on the web page carries a GitHub glyph, and an arrow character showed as an empty box.
+ */
+private val GitHubMark: ImageVector by lazy {
+    ImageVector.Builder("GitHub", 16.dp, 16.dp, 16f, 16f).addPath(
+        PathParser().parsePathString(
+            "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94" +
+                "-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07" +
+                "-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27" +
+                ".68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95" +
+                ".29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z",
+        ).toNodes(),
+        fill = SolidColor(Color.White),
+    ).build()
+}
+
+@Composable
+private fun Mark(painter: androidx.compose.ui.graphics.painter.Painter, size: androidx.compose.ui.unit.Dp = 22.dp) =
+    Image(painter, contentDescription = null, modifier = Modifier.size(size))
+
 /** The repository's chip, for the page's title band. */
 @Composable
-internal fun GitHubChip() = LinkChip("GitHub ↗", FRUCTUS_REPO_URL, "fructus on GitHub: the code and the data, free and open source (Apache 2.0)", dark = true)
+internal fun GitHubChip(label: String = "GitHub") = LinkChip(
+    label, FRUCTUS_REPO_URL, "fructus on GitHub: the code and the data, free and open source (Apache 2.0)", dark = true,
+    mark = { Mark(rememberVectorPainter(GitHubMark), 16.dp) },
+)
 
 /** Any web address in [text] made a link, so a source's own page opens with a click. */
 private fun linked(text: String): AnnotatedString = buildAnnotatedString {
@@ -105,7 +131,6 @@ private fun FooterCard(title: String, content: @Composable () -> Unit) {
  * The foot of the page: who the data comes from, with thanks, and where the explorer comes from,
  * with the way to the planner that replays a whole plan through the same years.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
     val used = portfolios.flatMap { p -> p.holdings.mapNotNull { library[it.id] } } +
@@ -128,18 +153,19 @@ internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
         Column(Modifier.weight(1f)) {
             FooterCard("Replay your whole plan") {
                 Text(
-                    "This explorer shows a portfolio's history. Tutilis, from Plusauri, replays a whole household plan through these same years, with its taxes, income and spending.",
+                    "This explorer shows a portfolio's history. Tutilis replays a whole household plan through these same years, with its taxes, income and spending.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlusauriLinks.forEach { (label, url, tip) -> LinkChip(label, url, tip) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LinkChip("Tutilis", TUTILIS_URL, "Tutilis, by Plusauri: the household financial planner that shows its work", mark = { Mark(painterResource(Res.drawable.tutilis_logo)) })
+                    LinkChip("Learning Center", "$TUTILIS_URL/learn", "Free lessons from Plusauri, each with a plan you can open", mark = { Mark(painterResource(Res.drawable.plusauri_logo)) })
                 }
                 Text(
                     "The explorer is part of fructus, free and open source under the Apache 2.0 license.",
                     style = MaterialTheme.typography.bodySmall,
                     color = muted(),
                 )
-                LinkChip("fructus on GitHub ↗", FRUCTUS_REPO_URL, "The code and the data", dark = true)
+                GitHubChip("fructus on GitHub")
             }
         }
     }

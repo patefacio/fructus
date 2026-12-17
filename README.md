@@ -156,3 +156,5 @@ check whose series is not built on this machine.
 ## License
 
 Code: Apache-2.0 (see [LICENSE](LICENSE)). Each data series carries its own source terms.
+The Tutilis and Plusauri marks in `explorer/src/commonMain/composeResources/drawable/` are trademarks
+of Plusauri, used here to link to its pages; the Apache license does not cover them.

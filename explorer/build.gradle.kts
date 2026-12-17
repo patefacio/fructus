@@ -32,6 +32,8 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            // The Tutilis and Plusauri marks in the footer.
+            implementation(compose.components.resources)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             // Series and source descriptions read as plain JSON trees, the same on every target.
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
@@ -54,6 +56,10 @@ val copyPublicData by tasks.registering(Sync::class) {
 }
 kotlin.sourceSets.named("wasmJsMain") {
     resources.srcDir(copyPublicData.map { it.destinationDir.parentFile })
+}
+
+compose.resources {
+    packageOfResClass = "fructus.explorer.resources"
 }
 
 compose.desktop {
