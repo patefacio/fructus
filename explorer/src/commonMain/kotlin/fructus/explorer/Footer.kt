@@ -40,9 +40,6 @@ import org.jetbrains.compose.resources.painterResource
 
 const val FRUCTUS_REPO_URL = "https://github.com/plusauri/fructus"
 
-/** Plusauri's open-source projects on GitHub, fructus among them. */
-const val PLUSAURI_GITHUB_URL = "https://github.com/plusauri"
-
 /** GitHub's own near-black, so the chip reads as GitHub at a glance. */
 private val GitHubInk = Color(0xFF24292F)
 
@@ -96,15 +93,14 @@ private fun Mark(painter: androidx.compose.ui.graphics.painter.Painter, size: an
     Image(painter, contentDescription = null, modifier = Modifier.size(size))
 
 /**
- * A chip to GitHub: by default Plusauri's open-source projects, for the page's title band; the
- * footer passes the fructus repository itself.
+ * The repository's chip, in the title band and the footer: straight to the code. Plusauri's other
+ * open-source projects are one click up, on the organization's page.
  */
 @Composable
-internal fun GitHubChip(
-    label: String = "GitHub",
-    url: String = PLUSAURI_GITHUB_URL,
-    tip: String = "Plusauri's open-source projects on GitHub, fructus among them",
-) = LinkChip(label, url, tip, dark = true, mark = { Mark(rememberVectorPainter(GitHubMark), 16.dp) })
+internal fun GitHubChip(label: String = "GitHub") = LinkChip(
+    label, FRUCTUS_REPO_URL, "fructus on GitHub: the code and the data, free and open source (Apache 2.0), from Plusauri", dark = true,
+    mark = { Mark(rememberVectorPainter(GitHubMark), 16.dp) },
+)
 
 /** Any web address in [text] made a link, so a source's own page opens with a click. */
 private fun linked(text: String): AnnotatedString = buildAnnotatedString {
@@ -172,7 +168,7 @@ internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
                     style = MaterialTheme.typography.bodySmall,
                     color = muted(),
                 )
-                GitHubChip("fructus on GitHub", FRUCTUS_REPO_URL, "fructus on GitHub: the code and the data, free and open source (Apache 2.0)")
+                GitHubChip("fructus on GitHub")
             }
         }
     }
