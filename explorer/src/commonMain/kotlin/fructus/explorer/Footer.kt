@@ -38,7 +38,10 @@ import fructus.explorer.resources.plusauri_logo
 import fructus.explorer.resources.tutilis_logo
 import org.jetbrains.compose.resources.painterResource
 
-const val FRUCTUS_REPO_URL = "https://github.com/patefacio/fructus"
+const val FRUCTUS_REPO_URL = "https://github.com/plusauri/fructus"
+
+/** Plusauri's open-source projects on GitHub, fructus among them. */
+const val PLUSAURI_GITHUB_URL = "https://github.com/plusauri"
 
 /** GitHub's own near-black, so the chip reads as GitHub at a glance. */
 private val GitHubInk = Color(0xFF24292F)
@@ -92,12 +95,16 @@ private val GitHubMark: ImageVector by lazy {
 private fun Mark(painter: androidx.compose.ui.graphics.painter.Painter, size: androidx.compose.ui.unit.Dp = 22.dp) =
     Image(painter, contentDescription = null, modifier = Modifier.size(size))
 
-/** The repository's chip, for the page's title band. */
+/**
+ * A chip to GitHub: by default Plusauri's open-source projects, for the page's title band; the
+ * footer passes the fructus repository itself.
+ */
 @Composable
-internal fun GitHubChip(label: String = "GitHub") = LinkChip(
-    label, FRUCTUS_REPO_URL, "fructus on GitHub: the code and the data, free and open source (Apache 2.0)", dark = true,
-    mark = { Mark(rememberVectorPainter(GitHubMark), 16.dp) },
-)
+internal fun GitHubChip(
+    label: String = "GitHub",
+    url: String = PLUSAURI_GITHUB_URL,
+    tip: String = "Plusauri's open-source projects on GitHub, fructus among them",
+) = LinkChip(label, url, tip, dark = true, mark = { Mark(rememberVectorPainter(GitHubMark), 16.dp) })
 
 /** Any web address in [text] made a link, so a source's own page opens with a click. */
 private fun linked(text: String): AnnotatedString = buildAnnotatedString {
@@ -165,7 +172,7 @@ internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
                     style = MaterialTheme.typography.bodySmall,
                     color = muted(),
                 )
-                GitHubChip("fructus on GitHub")
+                GitHubChip("fructus on GitHub", FRUCTUS_REPO_URL, "fructus on GitHub: the code and the data, free and open source (Apache 2.0)")
             }
         }
     }

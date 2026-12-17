@@ -63,7 +63,7 @@ class Cache(private val home: FructusHome, private val refresh: Boolean = false)
         }
         val request = HttpRequest.newBuilder(URI.create(url))
             .timeout(Duration.ofSeconds(60))
-            .header("User-Agent", "fructus/0.1 (+https://github.com/patefacio/fructus)")
+            .header("User-Agent", "fructus/0.1 (+https://github.com/plusauri/fructus)")
             .GET()
             .build()
         val bytes = withRetries(url) {

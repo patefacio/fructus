@@ -1,4 +1,4 @@
-# Publishes the explorer to GitHub Pages: https://patefacio.github.io/fructus/
+# Publishes the explorer to GitHub Pages: https://plusauri.github.io/fructus/
 #
 # Only on purpose: pushing a tag named explorer-v* (for example explorer-v0.1.0), or starting the
 # workflow by hand. A push to main publishes nothing, so a page change is seen locally first.

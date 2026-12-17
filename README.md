@@ -124,7 +124,7 @@ The web build carries a copy of `data/` and nothing from `~/.fructus`. The deskt
 offers your local series (French, Shiller, your copy of Simba's spreadsheet), marked "your data".
 `ExplorerTest` renders each question to `explorer/build/screenshots/`.
 
-The explorer is published at **https://patefacio.github.io/fructus/** by
+The explorer is published at **https://plusauri.github.io/fructus/** by
 `.github/workflows/explorer-pages.yml`, only when a tag named `explorer-v*` is pushed (or the
 workflow is started by hand); a push to `main` publishes nothing. The workflow runs the tests,
 builds the page, and fails if any data file in it is not one this repository publishes under
