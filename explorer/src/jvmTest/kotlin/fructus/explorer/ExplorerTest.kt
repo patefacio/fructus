@@ -247,13 +247,13 @@ class ExplorerTest {
     fun `every chart opens a hover card`() {
         val out = File("explorer/build/screenshots").apply { mkdirs() }
         for ((name, q, x, y) in listOf(
-            Quad("mix", Question.SPEND, 762f, 1149f),
-            Quad("retirements", Question.SPEND, 720f, 1519f),
-            Quad("growth", Question.STAND, 693f, 1069f),
-            Quad("underwater", Question.STAND, 667f, 1376f),
-            Quad("telltale", Question.TILT, 667f, 1749f),
-            Quad("tilt-retirements", Question.TILT, 667f, 2096f),
-            Quad("frontier", Question.FRONTIER, 536f, 1136f),
+            Quad("mix", Question.SPEND, 762f, 1141f),
+            Quad("retirements", Question.SPEND, 720f, 1511f),
+            Quad("growth", Question.STAND, 693f, 1061f),
+            Quad("underwater", Question.STAND, 667f, 1368f),
+            Quad("telltale", Question.TILT, 667f, 1741f),
+            Quad("tilt-retirements", Question.TILT, 667f, 2088f),
+            Quad("frontier", Question.FRONTIER, 536f, 1128f),
         )) {
             val scene = ImageComposeScene(1280, 2400, Density(1f)) { ExplorerApp(library, initialQuestion = q) }
             try {

@@ -117,7 +117,7 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
         Column(Modifier.widthIn(max = 1140.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
             PageHeader()
             Spacer(Modifier.height(InnerGap))
-            ViewTabs(view) { view = it }
+            ViewToggle(view) { view = it }
             Spacer(Modifier.height(StepGap))
             if (view == View.STUDIES) {
                 Studies(library) { spec, s ->

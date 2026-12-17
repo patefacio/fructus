@@ -40,6 +40,18 @@ import org.jetbrains.compose.resources.painterResource
 
 const val FRUCTUS_REPO_URL = "https://github.com/plusauri/fructus"
 
+/** The study SAFEMAX and the 4% rule come from, credited in the footer whatever the question. */
+private val BengenCredit: AnnotatedString = buildAnnotatedString {
+    append("William P. Bengen, whose study found SAFEMAX and the 4% rule: ")
+    withLink(
+        LinkAnnotation.Url(
+            "https://www.financialplanningassociation.org/sites/default/files/2021-04/MAR04%20Determining%20Withdrawal%20Rates%20Using%20Historical%20Data.pdf",
+            TextLinkStyles(SpanStyle(color = Palette.a, textDecoration = TextDecoration.Underline)),
+        ),
+    ) { append("Determining Withdrawal Rates Using Historical Data") }
+    append(", Journal of Financial Planning, October 1994.")
+}
+
 /** GitHub's own near-black, so the chip reads as GitHub at a glance. */
 private val GitHubInk = Color(0xFF24292F)
 
@@ -162,7 +174,9 @@ internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
             PaperCard("Credits") {
                 Text("The yearly returns on this page come from these sources, with thanks to the people who publish them.", style = MaterialTheme.typography.bodyMedium, color = muted())
                 credits.forEach { c -> BulletLine(linked(c)) }
-                Text("Every series, with its license and source, is listed under Data sources above.", style = MaterialTheme.typography.bodySmall, color = muted())
+                Text("And for the method, with thanks:", style = MaterialTheme.typography.bodyMedium, color = muted())
+                BulletLine(BengenCredit)
+                Text("Every series, with its license and source, is listed on the Studies and data tab.", style = MaterialTheme.typography.bodySmall, color = muted())
             }
         }
         Column(Modifier.weight(1f)) {
