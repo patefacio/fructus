@@ -80,6 +80,8 @@ fun ExplorerApp(
     initialQuestion: Question = Question.SPEND,
     /** The first portfolio to show in place of the default 60/40; for tests and links. */
     initialPortfolio: PortfolioSpec? = null,
+    /** The view to open on; for tests. */
+    initialView: View = View.LIVE,
 ) {
     PlusauriTheme(isDarkTheme = false) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -87,7 +89,7 @@ fun ExplorerApp(
                 loadError != null -> Message("Could not load the data: $loadError")
                 library == null -> Message("Loading the series…")
                 library.holdable.isEmpty() -> Message("No series found. Build them first: ./gradlew :sources:run --args=\"build\"")
-                else -> Explorer(library, initialQuestion, initialPortfolio)
+                else -> Explorer(library, initialQuestion, initialPortfolio, initialView)
             }
         }
     }
@@ -97,8 +99,11 @@ fun ExplorerApp(
 private fun Message(text: String) = Box(Modifier.fillMaxSize().padding(32.dp)) { Text(text) }
 
 @Composable
-private fun Explorer(library: Library, initialQuestion: Question, initialPortfolio: PortfolioSpec?) {
+private fun Explorer(library: Library, initialQuestion: Question, initialPortfolio: PortfolioSpec?, initialView: View) {
     var question by remember { mutableStateOf(initialQuestion) }
+    var view by remember { mutableStateOf(initialView) }
+    // Set by "Try Bengen's portfolio": scroll to the answer once the live view has laid it out.
+    var scrollToAnswer by remember { mutableStateOf(false) }
     var a by remember { mutableStateOf(initialPortfolio ?: defaultPortfolio(library, tilted = false)) }
     var b by remember { mutableStateOf(defaultPortfolio(library, tilted = true)) }
     var settings by remember { mutableStateOf(Settings()) }
@@ -111,7 +116,18 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
     Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 1140.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
             PageHeader()
+            Spacer(Modifier.height(InnerGap))
+            ViewTabs(view) { view = it }
             Spacer(Modifier.height(StepGap))
+            if (view == View.STUDIES) {
+                Studies(library) { spec, s ->
+                    a = spec
+                    settings = s
+                    question = Question.SPEND
+                    view = View.LIVE
+                    scrollToAnswer = true
+                }
+            } else {
             StepTitle(1, "Pick a question")
             QuestionCards(question) { question = it }
             Spacer(Modifier.height(StepGap))
@@ -126,29 +142,48 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
                 SettingsSection(settings, question) { settings = it }
             }
             Spacer(Modifier.height(StepGap))
-            Box(Modifier.onGloballyPositioned { answerAt = it.positionInParent().y.toInt() }) { StepTitle(3, "The answer") }
+            Column(
+                Modifier.onGloballyPositioned {
+                    answerAt = it.positionInParent().y.toInt()
+                    if (scrollToAnswer) {
+                        scrollToAnswer = false
+                        scope.launch { scroll.animateScrollTo(answerAt) }
+                    }
+                },
+            ) { StepTitle(3, "The answer") }
             when (question) {
                 Question.SPEND -> Outcome(resultA) { Spend(it, settings, library) { scaled -> a = a.copy(scaled = scaled) } }
                 Question.STAND -> Outcome(resultA) { Stand(it) }
                 Question.TILT -> Tilt(resultA, resultB)
                 Question.FRONTIER -> Outcome(resultA) { FrontierQuestion(it, settings, library) }
             }
-            Spacer(Modifier.height(StepGap * 2))
-            Comparisons(library) { spec, s ->
-                a = spec
-                settings = s
-                question = Question.SPEND
-                scope.launch { scroll.animateScrollTo(answerAt) }
             }
-            Spacer(Modifier.height(CollapsibleStackGap + 4.dp))
-            SourceRows.Table(library)
-            Spacer(Modifier.height(InnerGap))
+            Spacer(Modifier.height(StepGap * 2))
             Footer(library, listOf(a, b).takeIf { question == Question.TILT } ?: listOf(a))
         }
     }
 }
 
 /** The title band: the name, what it does, and the way into "About". */
+/**
+ * The Studies and data view: what no control on the page changes. How the figures compare with
+ * Bengen and Simba's spreadsheet, then every data series with its source and license.
+ */
+@Composable
+private fun Studies(library: Library, onTryBengen: (PortfolioSpec, Settings) -> Unit) {
+    Text(
+        "Background for the live analysis: the studies its figures can be checked against, and where every series comes from. Nothing here changes with the portfolio or the settings.",
+        style = MaterialTheme.typography.bodyLarge,
+        color = muted(),
+        modifier = Modifier.widthIn(max = 900.dp),
+    )
+    Spacer(Modifier.height(StepGap))
+    TopicTitle("How these figures compare with Bengen and Simba's spreadsheet", Help.comparisons)
+    ComparisonCards(library, onTryBengen)
+    Spacer(Modifier.height(StepGap))
+    SourceRows.Table(library, initiallyExpanded = true)
+}
+
 @Composable
 private fun PageHeader() {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

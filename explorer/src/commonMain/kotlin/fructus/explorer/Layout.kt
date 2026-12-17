@@ -2,6 +2,9 @@ package fructus.explorer
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +56,57 @@ internal fun StepTitle(number: Int, title: String, trailing: @Composable () -> U
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         trailing()
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(14.dp))
+}
+
+/**
+ * The page's two views: the live analysis, which follows every control, and the studies and data,
+ * which nothing on the page changes. Underlined tabs under the title band, so the switch reads as
+ * moving between pages rather than as a setting.
+ */
+enum class View(val label: String, val tip: String) {
+    LIVE("Live analysis", "Pick a question and a portfolio; every figure follows your choices."),
+    STUDIES("Studies and data", "How these figures compare with Bengen and Simba's spreadsheet, and every data series with its source and license. The same whatever you pick."),
+}
+
+@Composable
+internal fun ViewTabs(selected: View, onSelect: (View) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            for (v in View.entries) {
+                val on = v == selected
+                plusauri.ui.HoverTooltip(v.tip) {
+                    Column(
+                        Modifier
+                            .clickable { onSelect(v) }
+                            .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            v.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (on) scheme.primary else muted(),
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                        Box(Modifier.height(3.dp).width(if (on) 40.dp else 0.dp).background(scheme.primary, RoundedCornerShape(2.dp)))
+                    }
+                }
+            }
+        }
+        androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant)
+    }
+}
+
+/** A title for a block of the Studies and data view: no step number, since nothing there is a step. */
+@Composable
+internal fun TopicTitle(title: String, help: HelpTopic? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (help != null) HelpChip(help)
+    }
+    Spacer(Modifier.height(14.dp))
 }
 
 /** The four questions as cards: the page's navigation, so it comes first. */

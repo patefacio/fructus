@@ -247,13 +247,13 @@ class ExplorerTest {
     fun `every chart opens a hover card`() {
         val out = File("explorer/build/screenshots").apply { mkdirs() }
         for ((name, q, x, y) in listOf(
-            Quad("mix", Question.SPEND, 762f, 1080f),
-            Quad("retirements", Question.SPEND, 720f, 1450f),
-            Quad("growth", Question.STAND, 693f, 1000f),
-            Quad("underwater", Question.STAND, 667f, 1307f),
-            Quad("telltale", Question.TILT, 667f, 1680f),
-            Quad("tilt-retirements", Question.TILT, 667f, 2027f),
-            Quad("frontier", Question.FRONTIER, 536f, 1067f),
+            Quad("mix", Question.SPEND, 762f, 1149f),
+            Quad("retirements", Question.SPEND, 720f, 1519f),
+            Quad("growth", Question.STAND, 693f, 1069f),
+            Quad("underwater", Question.STAND, 667f, 1376f),
+            Quad("telltale", Question.TILT, 667f, 1749f),
+            Quad("tilt-retirements", Question.TILT, 667f, 2096f),
+            Quad("frontier", Question.FRONTIER, 536f, 1136f),
         )) {
             val scene = ImageComposeScene(1280, 2400, Density(1f)) { ExplorerApp(library, initialQuestion = q) }
             try {
@@ -284,7 +284,7 @@ class ExplorerTest {
         val scene = ImageComposeScene(1140, 900, Density(1f)) {
             plusauri.ui.PlusauriTheme(isDarkTheme = false) {
                 androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(24.dp)) { Comparisons(library, initiallyExpanded = true) { _, _ -> } }
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(24.dp)) { ComparisonCards(library) { _, _ -> } }
                 }
             }
         }
@@ -299,6 +299,15 @@ class ExplorerTest {
     @Test
     fun `each question renders`() {
         val out = File("explorer/build/screenshots").apply { mkdirs() }
+        run {
+            val scene = ImageComposeScene(1280, 2000, Density(1f)) { ExplorerApp(library, initialView = View.STUDIES) }
+            try {
+                scene.render(0)
+                File(out, "studies.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                scene.close()
+            }
+        }
         for (q in Question.entries) {
             val scene = ImageComposeScene(1280, 2400, Density(1f)) { ExplorerApp(library, initialQuestion = q) }
             try {
