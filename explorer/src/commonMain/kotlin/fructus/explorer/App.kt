@@ -142,7 +142,10 @@ private fun PageHeader() {
             Text("fructus explorer", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Text("Questions about a portfolio's history, answered from a century of yearly returns.", style = MaterialTheme.typography.bodyLarge, color = muted())
         }
-        HelpChip(Help.about)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            HelpChip(Help.about)
+            GitHubChip()
+        }
     }
 }
 
@@ -539,20 +542,4 @@ private fun Table(header: List<String>, rows: List<List<String>>) {
             Row(Modifier.background(stripe)) { r.forEachIndexed { i, c -> Text(c, modifier = Modifier.weight(if (i == 0) 2f else 1f).padding(4.dp)) } }
         }
     }
-}
-
-@Composable
-private fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
-    val used = portfolios.flatMap { p -> p.holdings.mapNotNull { library[it.id] } } +
-        listOfNotNull(library["us-cpi-u"], library["damodaran-us-treasury-bills"])
-    val credits = used.map { it.attribution }.filter { it.isNotEmpty() }.distinct()
-    Text("Data", style = MaterialTheme.typography.labelLarge, color = muted())
-    credits.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = muted()) }
-    Spacer(Modifier.height(12.dp))
-    val link = buildAnnotatedString {
-        append("This shows a portfolio's history, not a plan. To replay your whole plan through these years, with its taxes, income and spending, try ")
-        withLink(LinkAnnotation.Url(TUTILIS_URL, TextLinkStyles(SpanStyle(color = Palette.a, textDecoration = TextDecoration.Underline)))) { append("Tutilis") }
-        append(". The explorer is part of fructus, free and open source.")
-    }
-    Text(link, style = MaterialTheme.typography.bodySmall, color = muted())
 }
