@@ -60,7 +60,7 @@ private val SimbaCredit: AnnotatedString = buildAnnotatedString {
             TextLinkStyles(SpanStyle(color = Palette.a, textDecoration = TextDecoration.Underline)),
         ),
     ) { append("Simba's backtesting spreadsheet") }
-    append(", kept up by the Bogleheads community for years, whose calculations this page is checked against: $SIMBA_FIGURES of its figures, matched.")
+    append(", kept up by the Bogleheads community for years, whose results this page is checked against: ${grouped(SIMBA_FIGURES)} of them, every one matched.")
 }
 
 /** GitHub's own near-black, so the chip reads as GitHub at a glance. */

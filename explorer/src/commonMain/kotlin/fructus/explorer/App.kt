@@ -172,11 +172,13 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
 @Composable
 private fun Studies(library: Library, onTryBengen: (PortfolioSpec, Settings) -> Unit) {
     Text(
-        "Background for the live analysis: the studies its figures can be checked against, and where every series comes from. Nothing here changes with the portfolio or the settings.",
+        "Background for the live analysis: why it exists, the studies its figures are checked against, and where every series comes from. Nothing here changes with the portfolio or the settings.",
         style = MaterialTheme.typography.bodyLarge,
         color = muted(),
         modifier = Modifier.widthIn(max = 900.dp),
     )
+    Spacer(Modifier.height(StepGap))
+    WhyCard()
     Spacer(Modifier.height(StepGap))
     TopicTitle("How these figures compare with Bengen and Simba's spreadsheet", Help.comparisons)
     ComparisonCards(library, onTryBengen)

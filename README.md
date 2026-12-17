@@ -12,6 +12,23 @@ drafted in protobuf
 in [doc/design/data-model.md](doc/design/data-model.md), and the survey it started from is in
 [doc/design/prior-art.md](doc/design/prior-art.md).
 
+## Why fructus
+
+Many retirement-planning questions that look to history need only plain yearly returns for common
+asset classes: stocks, bonds, bills, inflation, gold. Yet the long series most studies rest on are
+licensed, and many are not cheap. Simba's backtesting spreadsheet, kept up by the Bogleheads
+community, meets the same wall: most of its series are licensed index data, so its terms allow
+personal, non-commercial use only.
+
+fructus collects what may be shared: series built from public sources (the Federal Reserve, the
+Bureau of Labor Statistics) or published with their author's permission, each with its source,
+license and method, free to download and use under Apache 2.0. Sources that may not be shared are
+recipes that fetch and build them on your own machine. The methods are checked against Bengen's
+study and, figure by figure, against Simba's spreadsheet (below).
+
+Plusauri built fructus for its planner, Tutilis, which replays a household's whole plan through
+these same years, and publishes it so anyone can use the same history.
+
 ## Goals
 
 - Curated, well-sourced annual (and where available monthly) return and inflation series, with
@@ -103,9 +120,13 @@ spreadsheet in `~/.fructus/inputs/simba/`, `SimbaCheckTest` recomputes its figur
 returns: each series' growth rate, volatility and Sharpe ratio, and every portfolio on
 Compare_Portfolios (growth rates, volatility, downside and upside deviation, drawdown, Ulcer index,
 Sharpe, Sortino, Ulcer performance, both withdrawal rates and their percentiles across 30-year
-periods). On Rev25c all 281 figures (185 on Analyze_Series, 96 on Compare_Portfolios) agree to
-about 1e-14, which also shows the spreadsheet withdraws at the start of each year. The test is
-skipped without a copy.
+periods), and every other result table on those two tabs: each series from 1970 and from 1985,
+every pairwise correlation, decade, five-year and fixed-start returns, correlations with the
+markets, and the portfolio totals. On Rev25c that is 4,441 figures, every one agreeing to about
+4e-15 (relative), which also shows the spreadsheet withdraws at the start of each year. Left out:
+24 figures the spreadsheet defines its own way (its beta divides by the portfolio's variance, not
+the market's; alpha builds on it; and two internal rates of return). The workings under the
+results are not compared. The test is skipped without a copy.
 
 ## Explorer
 
