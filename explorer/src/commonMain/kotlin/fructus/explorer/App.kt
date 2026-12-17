@@ -297,7 +297,7 @@ private fun HoldingRow(h: Holding, index: Int, library: Library, taken: Set<Stri
             modifier = Modifier.width(90.dp),
         )
         TipIconButton("Remove ${current?.title ?: h.id}", onClick = onRemove) {
-            Text("✕", style = MaterialTheme.typography.titleSmall, color = muted())
+            TrashIcon(muted())
         }
     }
 }
