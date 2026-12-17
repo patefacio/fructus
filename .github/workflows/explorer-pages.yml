@@ -22,12 +22,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      # v5, not v6: v6 moved its caching into a proprietary component under separate terms.
+      - uses: gradle/actions/setup-gradle@v5
       - name: Test
         run: ./gradlew :core:jvmTest :analysis:jvmTest :explorer:jvmTest
       - name: Build the web page
@@ -44,8 +45,8 @@ jobs:
             if ! cmp -s "$f" "$GITHUB_WORKSPACE/data/$f"; then echo "::error::$f is not in data/"; bad=1; fi
           done < <(find . -type f | sed 's|^\./||')
           exit $bad
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: explorer/build/dist/wasmJs/productionExecutable
 
@@ -57,4 +58,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
