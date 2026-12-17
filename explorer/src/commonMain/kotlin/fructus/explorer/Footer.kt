@@ -52,6 +52,17 @@ private val BengenCredit: AnnotatedString = buildAnnotatedString {
     append(", Journal of Financial Planning, October 1994.")
 }
 
+/** The spreadsheet whose calculations this page is checked against, credited beside Bengen. */
+private val SimbaCredit: AnnotatedString = buildAnnotatedString {
+    withLink(
+        LinkAnnotation.Url(
+            "https://www.bogleheads.org/wiki/Simba%27s_backtesting_spreadsheet",
+            TextLinkStyles(SpanStyle(color = Palette.a, textDecoration = TextDecoration.Underline)),
+        ),
+    ) { append("Simba's backtesting spreadsheet") }
+    append(", kept up by the Bogleheads community for years, whose calculations this page is checked against: $SIMBA_FIGURES of its figures, matched.")
+}
+
 /** GitHub's own near-black, so the chip reads as GitHub at a glance. */
 private val GitHubInk = Color(0xFF24292F)
 
@@ -176,6 +187,7 @@ internal fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
                 credits.forEach { c -> BulletLine(linked(c)) }
                 Text("And for the method, with thanks:", style = MaterialTheme.typography.bodyMedium, color = muted())
                 BulletLine(BengenCredit)
+                BulletLine(SimbaCredit)
                 Text("Every series, with its license and source, is listed on the Studies and data tab.", style = MaterialTheme.typography.bodySmall, color = muted())
             }
         }

@@ -24,7 +24,7 @@ import fructus.analysis.FlowTiming
 const val BENGEN_SAFEMAX = 0.0415
 
 /** Figures of Simba's spreadsheet (Rev25c) that `SimbaCheckTest` recomputes, and how closely they agree. */
-private const val SIMBA_FIGURES = 281
+internal const val SIMBA_FIGURES = 281
 private const val SIMBA_SERIES = 62
 
 /** Bengen's portfolio on this page's data: half S&P 500, half 5-year Treasuries, rebalanced yearly. */
