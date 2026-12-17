@@ -250,4 +250,7 @@ object FrontierModel {
      */
     fun shortName(id: String, library: Library): String =
         (library[id]?.title ?: id).substringBefore(" (").replace(", total return", "")
+            // The long bond names, which repeat in every table row and summary.
+            .replace("US Treasury bond, ", "Treasury ").replace("US Treasury bills, ", "T-bills ")
+            .replace("US Treasury, ", "Treasury ").replace(" constant maturity", "").replace("-year", "-yr")
 }

@@ -1,5 +1,6 @@
 package fructus.explorer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,13 +53,17 @@ import plusauri.ui.SelectionMark
 import plusauri.ui.ToggleButtonWidth
 import plusauri.ui.ToggleState
 import plusauri.ui.TwoOptionToggle
+import plusauri.ui.CollapsibleDetailDivider
+import plusauri.ui.CollapsibleStackGap
+import plusauri.ui.PlusauriTheme
+import plusauri.ui.TipIconButton
 
 /** The four questions. */
-enum class Question(val title: String) {
-    SPEND("How much could I have spent?"),
-    STAND("Could I have stood it?"),
-    TILT("Does my tilt matter?"),
-    FRONTIER("Was there a better mix?"),
+enum class Question(val title: String, val subtitle: String) {
+    SPEND("How much could I have spent?", "The most a retirement could have withdrawn"),
+    STAND("Could I have stood it?", "The deepest falls, and how long they lasted"),
+    TILT("Does my tilt matter?", "Two portfolios, side by side"),
+    FRONTIER("Was there a better mix?", "Every mix of your holdings, tried"),
 }
 
 const val TUTILIS_URL = "https://www.plusauri.com"
@@ -72,8 +77,8 @@ fun ExplorerApp(
     /** The first portfolio to show in place of the default 60/40; for tests and links. */
     initialPortfolio: PortfolioSpec? = null,
 ) {
-    MaterialTheme {
-        Surface(Modifier.fillMaxSize()) {
+    PlusauriTheme(isDarkTheme = false) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
                 loadError != null -> Message("Could not load the data: $loadError")
                 library == null -> Message("Loading the series…")
@@ -96,55 +101,48 @@ private fun Explorer(library: Library, initialQuestion: Question, initialPortfol
     val resultA = remember(a, settings) { Analyzer.analyze(a, settings, library) }
     val resultB = remember(b, settings) { Analyzer.analyze(b, settings, library) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("fructus explorer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            HelpChip(Help.about)
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 1140.dp).fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp)) {
+            PageHeader()
+            Spacer(Modifier.height(StepGap))
+            StepTitle(1, "Pick a question")
+            QuestionCards(question) { question = it }
+            Spacer(Modifier.height(StepGap))
+            StepTitle(2, if (question == Question.TILT) "Set up the two portfolios" else "Set up the portfolio")
+            Column(verticalArrangement = Arrangement.spacedBy(CollapsibleStackGap + 4.dp)) {
+                if (question == Question.TILT) {
+                    PortfolioEditor(a, library, Palette.a) { a = it }
+                    PortfolioEditor(b, library, Palette.b) { b = it }
+                } else {
+                    PortfolioEditor(a, library) { a = it }
+                }
+                SettingsSection(settings, question) { settings = it }
+            }
+            Spacer(Modifier.height(StepGap))
+            StepTitle(3, "The answer")
+            when (question) {
+                Question.SPEND -> Outcome(resultA) { Spend(it, settings, library) { scaled -> a = a.copy(scaled = scaled) } }
+                Question.STAND -> Outcome(resultA) { Stand(it) }
+                Question.TILT -> Tilt(resultA, resultB)
+                Question.FRONTIER -> Outcome(resultA) { FrontierQuestion(it, settings, library) }
+            }
+            Spacer(Modifier.height(StepGap * 2))
+            SourceRows.Table(library)
+            Spacer(Modifier.height(InnerGap))
+            Footer(library, listOf(a, b).takeIf { question == Question.TILT } ?: listOf(a))
         }
-        Text("Questions about a portfolio's history, answered from a century of yearly returns.", style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(12.dp))
-        SettingsRow(settings) { settings = it }
-        Spacer(Modifier.height(8.dp))
-        MultiButtonSelect(
-            buttonSelections = Question.entries.map { ButtonData(ButtonImage.Unicode(it.title)) to ToggleState.Deselected },
-            selectedIndex = question.ordinal,
-            onSelectedIndexChange = { question = Question.entries[it] },
-            toolbarOnly = true,
-            widthMode = ToggleButtonWidth.Fit,
-            buttonSize = 36.dp,
-            labelTextStyle = MaterialTheme.typography.titleSmall,
-        )
-        Spacer(Modifier.height(16.dp))
-        when (question) {
-            Question.SPEND -> {
-                PortfolioEditor(a, library) { a = it }
-                Spacer(Modifier.height(16.dp))
-                Outcome(resultA) { Spend(it, settings, library) { scaled -> a = a.copy(scaled = scaled) } }
-            }
-            Question.STAND -> {
-                PortfolioEditor(a, library) { a = it }
-                Spacer(Modifier.height(16.dp))
-                Outcome(resultA) { Stand(it) }
-            }
-            Question.TILT -> {
-                PortfolioEditor(a, library, Palette.a) { a = it }
-                Spacer(Modifier.height(8.dp))
-                PortfolioEditor(b, library, Palette.b) { b = it }
-                Spacer(Modifier.height(16.dp))
-                Tilt(resultA, resultB)
-            }
-            Question.FRONTIER -> {
-                PortfolioEditor(a, library) { a = it }
-                Spacer(Modifier.height(16.dp))
-                Outcome(resultA) { FrontierQuestion(it, settings, library) }
-            }
+    }
+}
+
+/** The title band: the name, what it does, and the way into "About". */
+@Composable
+private fun PageHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text("fructus explorer", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text("Questions about a portfolio's history, answered from a century of yearly returns.", style = MaterialTheme.typography.bodyLarge, color = muted())
         }
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(8.dp))
-        SourceRows.Table(library)
-        Spacer(Modifier.height(16.dp))
-        Footer(library, listOf(a, b).takeIf { question == Question.TILT } ?: listOf(a))
+        HelpChip(Help.about)
     }
 }
 
@@ -160,81 +158,124 @@ private fun defaultPortfolio(library: Library, tilted: Boolean): PortfolioSpec {
     }
 }
 
+/**
+ * The years and the retirement: folded, since the defaults answer most questions, with a bar that
+ * says what is in effect. A question that has no retirement in it is told only the years.
+ */
 @Composable
-private fun SettingsRow(settings: Settings, onChange: (Settings) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LabeledField("Retirement years") {
-            IntegerInput(
-                value = settings.periodYears,
-                onValueChange = { v -> v?.takeIf { it in 1..80 }?.let { onChange(settings.copy(periodYears = it)) } },
-                allowNegative = false,
-                range = 1..80,
-                modifier = Modifier.width(70.dp),
-            )
+private fun SettingsSection(settings: Settings, question: Question, onChange: (Settings) -> Unit) {
+    val years = when {
+        settings.fromYear == null && settings.toYear == null -> "all years"
+        else -> "${settings.fromYear ?: "first"}–${settings.toYear ?: "last"}"
+    }
+    val retires = question == Question.SPEND || question == Question.TILT
+    val summary = if (retires) {
+        "Years and retirements: $years · ${settings.periodYears}-year retirements · withdraw at the " +
+            (if (settings.timing == FlowTiming.END_OF_YEAR) "end" else "start") + " of each year"
+    } else "Years: $years"
+    Fold(summary, Help.settings, initiallyExpanded = false) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            LabeledField("From") {
+                YearInput(value = settings.fromYear, onValueChange = { onChange(settings.copy(fromYear = it)) }, yearRange = 1800..2100, placeholder = "first")
+            }
+            LabeledField("To") {
+                YearInput(value = settings.toYear, onValueChange = { onChange(settings.copy(toYear = it)) }, yearRange = 1800..2100, placeholder = "last")
+            }
+            LabeledField("Retirement years") {
+                IntegerInput(
+                    value = settings.periodYears,
+                    onValueChange = { v -> v?.takeIf { it in 1..80 }?.let { onChange(settings.copy(periodYears = it)) } },
+                    allowNegative = false,
+                    range = 1..80,
+                    modifier = Modifier.width(70.dp),
+                )
+            }
+            LabeledField("Withdraw at the") {
+                TwoOptionToggle("start of each year", "end", settings.timing == FlowTiming.END_OF_YEAR, { end ->
+                    onChange(settings.copy(timing = if (end) FlowTiming.END_OF_YEAR else FlowTiming.START_OF_YEAR))
+                })
+            }
         }
-        LabeledField("From") {
-            YearInput(value = settings.fromYear, onValueChange = { onChange(settings.copy(fromYear = it)) }, yearRange = 1800..2100, placeholder = "first")
-        }
-        LabeledField("To") {
-            YearInput(value = settings.toYear, onValueChange = { onChange(settings.copy(toYear = it)) }, yearRange = 1800..2100, placeholder = "last")
-        }
-        LabeledField("Withdraw at the") {
-            TwoOptionToggle("start of each year", "end", settings.timing == FlowTiming.END_OF_YEAR, { end ->
-                onChange(settings.copy(timing = if (end) FlowTiming.END_OF_YEAR else FlowTiming.START_OF_YEAR))
-            })
-        }
-        HelpChip(Help.settings)
     }
 }
 
+/** A portfolio in one line, for the bar of its folded editor: "60% S&P 500 · 40% Treasury 10-yr · rebalanced yearly". */
+private fun portfolioSummary(spec: PortfolioSpec, library: Library): String =
+    spec.holdings.joinToString(" · ") { "${fmt(it.percent, if (it.percent % 1.0 == 0.0) 0 else 1)}% ${FrontierModel.shortName(it.id, library)}" } +
+        " · " + if (spec.rebalancing == Rebalancing.NEVER) "never rebalanced" else "rebalanced yearly"
+
 @Composable
 private fun PortfolioEditor(spec: PortfolioSpec, library: Library, accent: Color? = null, onChange: (PortfolioSpec) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Portfolio ${spec.name}", style = MaterialTheme.typography.titleMedium, color = accent ?: Color.Unspecified)
+    Fold("Portfolio ${spec.name}: ${portfolioSummary(spec, library)}", Help.portfolio) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LabeledField("Rebalance") {
                 TwoOptionToggle("yearly", "never", spec.rebalancing == Rebalancing.NEVER, { never ->
                     onChange(spec.copy(rebalancing = if (never) Rebalancing.NEVER else Rebalancing.ANNUAL))
                 })
             }
-            HelpChip(Help.portfolio)
-        }
-        spec.holdings.forEachIndexed { i, h ->
-            // A row is keyed by its position and series, so retyping one field never resets another.
-            androidx.compose.runtime.key(i, h.id) {
-                HoldingRow(h, library, taken = spec.holdings.map { it.id }.toSet() - h.id,
-                    onChange = { nh ->
-                        // A new series takes the place of the old one in the mix chart's choice: in it if it is stocks.
-                        val scaled = if (nh.id == h.id) spec.scaled else spec.scaled - h.id + listOfNotNull(nh.id.takeIf { library[it]?.kind == Kind.STOCKS })
-                        onChange(spec.copy(holdings = spec.holdings.toMutableList().also { it[i] = nh }, scaled = scaled))
-                    },
-                    onRemove = { onChange(spec.copy(holdings = spec.holdings.filterIndexed { j, _ -> j != i }, scaled = spec.scaled - h.id)) },
-                )
+            spec.holdings.forEachIndexed { i, h ->
+                // A row is keyed by its position and series, so retyping one field never resets another.
+                androidx.compose.runtime.key(i, h.id) {
+                    HoldingRow(h, i, library, taken = spec.holdings.map { it.id }.toSet() - h.id, accent = accent,
+                        onChange = { nh ->
+                            // A new series takes the place of the old one in the mix chart's choice: in it if it is stocks.
+                            val scaled = if (nh.id == h.id) spec.scaled else spec.scaled - h.id + listOfNotNull(nh.id.takeIf { library[it]?.kind == Kind.STOCKS })
+                            onChange(spec.copy(holdings = spec.holdings.toMutableList().also { it[i] = nh }, scaled = scaled))
+                        },
+                        onRemove = { onChange(spec.copy(holdings = spec.holdings.filterIndexed { j, _ -> j != i }, scaled = spec.scaled - h.id)) },
+                    )
+                }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val unused = library.holdable.firstOrNull { s -> spec.holdings.none { it.id == s.id } }
-            ActionPill("Add a holding", ActionKind.Add, enabled = unused != null, onClick = {
-                unused ?: return@ActionPill
-                onChange(spec.copy(holdings = spec.holdings + Holding(unused.id, 0.0), scaled = spec.scaled + listOfNotNull(unused.id.takeIf { unused.kind == Kind.STOCKS })))
-            })
-            val total = spec.holdings.sumOf { it.percent }
-            if (kotlin.math.abs(total - 100.0) > 0.01) {
-                Text("The weights add up to ${fmt(total)}%.", color = Palette.negative, style = MaterialTheme.typography.bodySmall)
-                if (total > 0.0) ActionPill("Scale to 100%", ActionKind.Reset, onClick = { onChange(spec.normalized()) })
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val unused = library.holdable.firstOrNull { s -> spec.holdings.none { it.id == s.id } }
+                ActionPill("Add a holding", ActionKind.Add, enabled = unused != null, onClick = {
+                    unused ?: return@ActionPill
+                    onChange(spec.copy(holdings = spec.holdings + Holding(unused.id, 0.0), scaled = spec.scaled + listOfNotNull(unused.id.takeIf { unused.kind == Kind.STOCKS })))
+                })
+                val total = spec.holdings.sumOf { it.percent }
+                if (kotlin.math.abs(total - 100.0) > 0.01) {
+                    Text("The weights add up to ${fmt(total)}%.", color = Palette.negative, style = MaterialTheme.typography.bodySmall)
+                    if (total > 0.0) ActionPill("Scale to 100%", ActionKind.Reset, onClick = { onChange(spec.normalized()) })
+                }
+            }
+            // Costs are something a holding carries, so they fold, and arrive folded unless one is set.
+            var costsHidden by remember { mutableStateOf(spec.holdings.all { it.expenseRatioPercent == 0.0 }) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Yearly costs", style = MaterialTheme.typography.labelMedium, color = muted())
+                Box(Modifier.weight(1f)) {
+                    CollapsibleDetailDivider(costsHidden, { costsHidden = !costsHidden }, hideLabel = "Hide the yearly costs", showLabel = "Show the yearly costs")
+                }
+            }
+            if (!costsHidden) {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    spec.holdings.forEachIndexed { i, h ->
+                        LabeledField(FrontierModel.shortName(h.id, library)) {
+                            PercentInput(
+                                value = h.expenseRatioPercent / 100.0,
+                                onValueChange = { v -> onChange(spec.copy(holdings = spec.holdings.toMutableList().also { it[i] = h.copy(expenseRatioPercent = ((v ?: 0.0) * 100.0).coerceIn(0.0, 20.0)) })) },
+                                range = 0.0..0.2,
+                                decimalPlaces = 2,
+                                blankWhenZero = true,
+                                modifier = Modifier.width(80.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HoldingRow(h: Holding, library: Library, taken: Set<String>, onChange: (Holding) -> Unit, onRemove: () -> Unit) {
+private fun HoldingRow(h: Holding, index: Int, library: Library, taken: Set<String>, accent: Color?, onChange: (Holding) -> Unit, onRemove: () -> Unit) {
     // Grouped by kind, so the list reads stocks, then bonds, then cash and the rest.
     val options = remember(library, taken) { library.holdable.filter { it.id !in taken }.sortedBy { it.kind.ordinal } }
     val current = library[h.id]
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // A fixed-width cell, so the weight and cost columns line up row to row.
-        Box(Modifier.width(340.dp)) {
+        // The holding's color in the charts and mix bars, so the editor is the key to them.
+        Swatch(accent ?: Palette.holding(index))
+        // A fixed-width cell, so the weight column lines up row to row.
+        Box(Modifier.width(360.dp)) {
             if (current != null) EnumSelect(
                 options = options,
                 value = current,
@@ -244,27 +285,17 @@ private fun HoldingRow(h: Holding, library: Library, taken: Set<String>, onChang
                 modifier = Modifier.fillMaxWidth(),
             ) else Text(h.id)
         }
-        LabeledField("Weight") {
-            PercentInput(
-                value = h.percent / 100.0,
-                onValueChange = { onChange(h.copy(percent = (it ?: 0.0) * 100.0)) },
-                range = 0.0..1.0,
-                decimalPlaces = 1,
-                blankWhenZero = true,
-                modifier = Modifier.width(90.dp),
-            )
+        PercentInput(
+            value = h.percent / 100.0,
+            onValueChange = { onChange(h.copy(percent = (it ?: 0.0) * 100.0)) },
+            range = 0.0..1.0,
+            decimalPlaces = 1,
+            blankWhenZero = true,
+            modifier = Modifier.width(90.dp),
+        )
+        TipIconButton("Remove ${current?.title ?: h.id}", onClick = onRemove) {
+            Text("✕", style = MaterialTheme.typography.titleSmall, color = muted())
         }
-        LabeledField("Yearly cost") {
-            PercentInput(
-                value = h.expenseRatioPercent / 100.0,
-                onValueChange = { onChange(h.copy(expenseRatioPercent = ((it ?: 0.0) * 100.0).coerceIn(0.0, 20.0))) },
-                range = 0.0..0.2,
-                decimalPlaces = 2,
-                blankWhenZero = true,
-                modifier = Modifier.width(90.dp),
-            )
-        }
-        ActionPill("Remove", ActionKind.Remove, onClick = onRemove)
     }
 }
 
@@ -283,21 +314,27 @@ private fun Spend(a: Analysis, settings: Settings, library: Library, onScaled: (
         Text("The years ${a.years.first}–${a.years.last} are fewer than ${settings.periodYears}: shorten the retirement or widen the years.")
         return
     }
-    Headline(
+    AnswerCard(
         "SAFEMAX ${pct(worst.maximumWithdrawalRate)}",
         "The most you could have withdrawn each year, rising with inflation, that lasted every ${settings.periodYears}-year retirement " +
-            "starting ${a.periods.first().startYear}–${a.periods.last().startYear}. The worst began in ${worst.startYear}. " +
-            "In 95% of those retirements ${pct(a.withdrawalPercentile(0.05)!!)} would have lasted, and in half of them ${pct(a.withdrawalPercentile(0.5)!!)}.",
+            "starting ${a.periods.first().startYear}–${a.periods.last().startYear}.",
         Help.safemax,
+        stats = listOf(
+            Stat("The worst retirement began", "${worst.startYear}", Palette.negative),
+            Stat("Lasted in 95% of them", pct(a.withdrawalPercentile(0.05)!!)),
+            Stat("Lasted in half of them", pct(a.withdrawalPercentile(0.5)!!)),
+            Stat("Retirements tried", "${a.periods.size}"),
+        ),
     )
     MixChart(a, library, onScaled)
-    Section("Every retirement by the year it started", Help.retirements)
-    Chart(
-        listOf(Line("", Palette.a, a.periods.map { it.startYear.toDouble() to it.maximumWithdrawalRate })),
-        formatY = { pct(it, 1) },
-        bars = true,
-        rules = listOf(Rule("SAFEMAX ${pct(worst.maximumWithdrawalRate)}", worst.maximumWithdrawalRate, Palette.negative)),
-    )
+    Section("Every retirement by the year it started", Help.retirements) {
+        Chart(
+            listOf(Line("", Palette.a, a.periods.map { it.startYear.toDouble() to it.maximumWithdrawalRate })),
+            formatY = { pct(it, 1) },
+            bars = true,
+            rules = listOf(Rule("SAFEMAX ${pct(worst.maximumWithdrawalRate)}", worst.maximumWithdrawalRate, Palette.negative)),
+        )
+    }
 }
 
 /**
@@ -309,13 +346,17 @@ private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> U
     val holdings = a.spec.weighted
     val chosenIds = a.spec.effectiveScaled()
     val chosen = holdings.filter { it.id in chosenIds }
-    fun name(id: String) = library[id]?.title ?: id
+    fun name(id: String) = FrontierModel.shortName(id, library)
     val subject = when (chosen.size) {
         0 -> "the holdings you choose"
         1 -> name(chosen.single().id)
         else -> chosen.joinToString(" + ") { name(it.id) }
     }
-    Section("What if you had held more or less of $subject?", Help.mix)
+    Section("What if you had held more or less of $subject?", Help.mix) { MixChartBody(a, library, onScaled, holdings, chosenIds, ::name) }
+}
+
+@Composable
+private fun MixChartBody(a: Analysis, library: Library, onScaled: (Set<String>) -> Unit, holdings: List<Holding>, chosenIds: Set<String>, name: (String) -> String) {
     if (holdings.size >= 2) {
         val mask = holdings.map { it.id in chosenIds }
         // The last unchosen holding cannot be chosen too: something has to shrink. The floor of one
@@ -367,34 +408,45 @@ private fun MixChart(a: Analysis, library: Library, onScaled: (Set<String>) -> U
 @Composable
 private fun Stand(a: Analysis) {
     val deepest = a.episodes.firstOrNull()
-    Headline(
+    AnswerCard(
         deepest?.let { "Deepest fall ${pct(it.depth, 0)} after inflation" } ?: "No fall below a previous high",
         deepest?.let {
             "From the end of ${it.peakYear} to the end of ${it.troughYear}. " +
                 (it.recoveryYear?.let { r -> "It was back at its high by the end of $r, ${r - deepest.peakYear} years after the peak." } ?: "It had not recovered by ${a.years.last}.")
         } ?: "",
         Help.falls,
+        stats = deepest?.let { d ->
+            listOfNotNull(
+                Stat("Peak to trough", "${d.peakYear}–${d.troughYear}"),
+                Stat("Years below the high", "${d.yearsUnderWater(a.years.last)}", Palette.negative),
+                a.episodes.getOrNull(1)?.let { Stat("Next deepest", "${pct(it.depth, 0)} (${it.peakYear})") },
+                Stat("Falls of 20% or more", "${a.episodes.count { it.depth <= -0.2 }}"),
+            )
+        } ?: emptyList(),
     )
     val real = Drawdowns.growthPath(a.real)
     val nominal = Drawdowns.growthPath(a.nominal)
     val years = (0..a.real.size).map { (a.years.first - 1 + it).toDouble() }
-    Section("Growth of 1, after and before inflation", Help.growth)
-    Chart(
-        listOf(Line("After inflation", Palette.a, years.zip(real.toList())), Line("Before inflation", Palette.reference, years.zip(nominal.toList()), dashed = true)),
-        formatY = { fmt(it, if (it < 10) 1 else 0) },
-        logY = true,
-    )
-    Section("How far below its high, each year", Help.underwater)
+    Section("Growth of 1, after and before inflation", Help.growth) {
+        Chart(
+            listOf(Line("After inflation", Palette.a, years.zip(real.toList())), Line("Before inflation", Palette.reference, years.zip(nominal.toList()), dashed = true)),
+            formatY = { fmt(it, if (it < 10) 1 else 0) },
+            logY = true,
+        )
+    }
     var peak = 1.0
     val under = real.map { v -> peak = maxOf(peak, v); v / peak - 1.0 }
-    Chart(listOf(Line("", Palette.negative, years.zip(under))), formatY = { pct(it, 0) }, zeroLine = true)
-    Section("The deepest falls", Help.fallsTable)
-    Table(
-        listOf("Peak", "Trough", "Fall", "Recovered", "Years below the high"),
-        a.episodes.take(6).map { e ->
-            listOf("${e.peakYear}", "${e.troughYear}", pct(e.depth, 0), e.recoveryYear?.toString() ?: "not yet", "${e.yearsUnderWater(a.years.last)}")
-        },
-    )
+    Section("How far below its high, each year", Help.underwater) {
+        Chart(listOf(Line("", Palette.negative, years.zip(under))), formatY = { pct(it, 0) }, zeroLine = true)
+    }
+    Section("The deepest falls", Help.fallsTable) {
+        Table(
+            listOf("Peak", "Trough", "Fall", "Recovered", "Years below the high"),
+            a.episodes.take(6).map { e ->
+                listOf("${e.peakYear}", "${e.troughYear}", pct(e.depth, 0), e.recoveryYear?.toString() ?: "not yet", "${e.yearsUnderWater(a.years.last)}")
+            },
+        )
+    }
 }
 
 @Composable
@@ -407,38 +459,50 @@ private fun Tilt(oa: Analyzer.Outcome, ob: Analyzer.Outcome) {
     val years = maxOf(a0.years.first, b0.years.first)..minOf(a0.years.last, b0.years.last)
     if (years.first >= years.last) { Text("The two portfolios share no years.", color = Palette.negative); return }
     Column(Modifier.widthIn(max = 1100.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Both over ${years.first}–${years.last}, the years both cover.", style = MaterialTheme.typography.bodyMedium)
-            HelpChip(Help.tilt)
-            HelpChip(Help.metrics)
-        }
-        Spacer(Modifier.height(8.dp))
         val ra = a0.real.slice(years)
         val rb = b0.real.slice(years)
         val ga = Drawdowns.growthPath(ra)
         val gb = Drawdowns.growthPath(rb)
         val xs = (0..ra.size).map { (years.first - 1 + it).toDouble() }
-        Table(
-            listOf("", "Portfolio ${a0.spec.name}", "Portfolio ${b0.spec.name}"),
-            run {
-                val ma = metrics(narrow(a0, years))
-                val mb = metrics(narrow(b0, years))
-                ma.indices.map { i -> listOf(ma[i].first, ma[i].second, mb.getOrNull(i)?.second ?: "") }
-            },
+        val growA = fructus.analysis.Metrics.cagr(ra)
+        val growB = fructus.analysis.Metrics.cagr(rb)
+        val (lead, trail) = if (growA >= growB) a0.spec.name to b0.spec.name else b0.spec.name to a0.spec.name
+        AnswerCard(
+            "$lead grew ${pct(kotlin.math.abs(growA - growB))} a year more than $trail",
+            "Growth after inflation (geometric mean) over ${years.first}–${years.last}, the years both cover.",
+            Help.tilt,
+            stats = listOf(
+                Stat("${a0.spec.name}, growth after inflation", pct(growA), Palette.a),
+                Stat("${b0.spec.name}, growth after inflation", pct(growB), Palette.b),
+                Stat("${a0.spec.name}, deepest fall", pct(fructus.analysis.Metrics.maxDrawdown(ra), 0), Palette.a),
+                Stat("${b0.spec.name}, deepest fall", pct(fructus.analysis.Metrics.maxDrawdown(rb), 0), Palette.b),
+            ),
         )
-        Section("Telltale: ${a0.spec.name} relative to ${b0.spec.name}", Help.telltale)
-        Chart(listOf(Line("", Palette.a, xs.zip(ga.indices.map { ga[it] / gb[it] }))), formatY = { fmt(it, 2) }, rules = listOf(Rule("even", 1.0)))
+        Section("Side by side", Help.metrics) {
+            Table(
+                listOf("", "Portfolio ${a0.spec.name}", "Portfolio ${b0.spec.name}"),
+                run {
+                    val ma = metrics(narrow(a0, years))
+                    val mb = metrics(narrow(b0, years))
+                    ma.indices.map { i -> listOf(ma[i].first, ma[i].second, mb.getOrNull(i)?.second ?: "") }
+                },
+            )
+        }
+        Section("Telltale: ${a0.spec.name} relative to ${b0.spec.name}", Help.telltale) {
+            Chart(listOf(Line("", Palette.a, xs.zip(ga.indices.map { ga[it] / gb[it] }))), formatY = { fmt(it, 2) }, rules = listOf(Rule("even", 1.0)))
+        }
         val pa = narrow(a0, years).periods
         val pb = narrow(b0, years).periods
         if (pa.isNotEmpty() && pb.isNotEmpty()) {
-            Section("The most each retirement could have withdrawn, by the year it started", Help.tiltRetirements)
-            Chart(
-                listOf(
-                    Line("Portfolio ${a0.spec.name}", Palette.a, pa.map { it.startYear.toDouble() to it.maximumWithdrawalRate }),
-                    Line("Portfolio ${b0.spec.name}", Palette.b, pb.map { it.startYear.toDouble() to it.maximumWithdrawalRate }),
-                ),
-                formatY = { pct(it, 1) },
-            )
+            Section("The most each retirement could have withdrawn, by the year it started", Help.tiltRetirements) {
+                Chart(
+                    listOf(
+                        Line("Portfolio ${a0.spec.name}", Palette.a, pa.map { it.startYear.toDouble() to it.maximumWithdrawalRate }),
+                        Line("Portfolio ${b0.spec.name}", Palette.b, pb.map { it.startYear.toDouble() to it.maximumWithdrawalRate }),
+                    ),
+                    formatY = { pct(it, 1) },
+                )
+            }
         }
     }
 }
@@ -454,25 +518,14 @@ private fun narrow(a: Analysis, years: IntRange): Analysis {
     )
 }
 
+/**
+ * A chart or table under the answer, in a bar the reader can fold away, with the chip that opens
+ * its explanation at the bar's right end.
+ */
 @Composable
-internal fun Headline(big: String, small: String, help: HelpTopic) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(big, style = MaterialTheme.typography.headlineMedium, color = Palette.a, fontWeight = FontWeight.SemiBold)
-        HelpChip(help)
-    }
-    if (small.isNotEmpty()) Text(small, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = 900.dp))
-    Spacer(Modifier.height(8.dp))
-}
-
-/** A chart's or table's title, with the chip that opens its explanation. */
-@Composable
-internal fun Section(title: String, help: HelpTopic) {
-    Spacer(Modifier.height(16.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        HelpChip(help)
-    }
-    Spacer(Modifier.height(4.dp))
+internal fun Section(title: String, help: HelpTopic, initiallyExpanded: Boolean = true, content: @Composable () -> Unit) {
+    Spacer(Modifier.height(InnerGap + 4.dp))
+    Fold(title, help, initiallyExpanded) { content() }
 }
 
 @Composable
@@ -480,8 +533,10 @@ private fun Table(header: List<String>, rows: List<List<String>>) {
     Column(Modifier.widthIn(max = 900.dp)) {
         Row { header.forEachIndexed { i, h -> Text(h, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(if (i == 0) 2f else 1f).padding(4.dp)) } }
         HorizontalDivider()
-        for (r in rows) {
-            Row { r.forEachIndexed { i, c -> Text(c, modifier = Modifier.weight(if (i == 0) 2f else 1f).padding(4.dp)) } }
+        rows.forEachIndexed { n, r ->
+            // Every other row tinted, so a row reads straight across; the same stripe as the frontier table.
+            val stripe = if (n % 2 == 1) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else Color.Transparent
+            Row(Modifier.background(stripe)) { r.forEachIndexed { i, c -> Text(c, modifier = Modifier.weight(if (i == 0) 2f else 1f).padding(4.dp)) } }
         }
     }
 }
@@ -491,13 +546,13 @@ private fun Footer(library: Library, portfolios: List<PortfolioSpec>) {
     val used = portfolios.flatMap { p -> p.holdings.mapNotNull { library[it.id] } } +
         listOfNotNull(library["us-cpi-u"], library["damodaran-us-treasury-bills"])
     val credits = used.map { it.attribution }.filter { it.isNotEmpty() }.distinct()
-    Text("Data", style = MaterialTheme.typography.labelLarge)
-    credits.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+    Text("Data", style = MaterialTheme.typography.labelLarge, color = muted())
+    credits.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = muted()) }
     Spacer(Modifier.height(12.dp))
     val link = buildAnnotatedString {
         append("This shows a portfolio's history, not a plan. To replay your whole plan through these years, with its taxes, income and spending, try ")
         withLink(LinkAnnotation.Url(TUTILIS_URL, TextLinkStyles(SpanStyle(color = Palette.a, textDecoration = TextDecoration.Underline)))) { append("Tutilis") }
         append(". The explorer is part of fructus, free and open source.")
     }
-    Text(link, style = MaterialTheme.typography.bodySmall)
+    Text(link, style = MaterialTheme.typography.bodySmall, color = muted())
 }

@@ -43,15 +43,25 @@ internal fun FrontierQuestion(a: Analysis, settings: Settings, library: Library,
     var target by remember { mutableStateOf(initialTarget) }
     val outcome = remember(a, settings, reward, risk) { FrontierModel.of(a, settings, library, reward, risk) }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        LabeledField("Reward") { PickOne(Reward.entries.map { it.label }, reward.ordinal) { reward = Reward.entries[it] } }
-        LabeledField("Risk") { PickOne(Risk.entries.map { it.label }, risk.ordinal) { risk = Risk.entries[it] } }
-        HelpChip(Help.frontierMeasures)
+    // What the answer is measured by changes the answer, so it sits in the answer's card.
+    val measures: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Measured by", style = MaterialTheme.typography.labelLarge, color = muted(), modifier = Modifier.padding(top = 6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LabeledField("Reward") { PickOne(Reward.entries.map { it.label }, reward.ordinal) { reward = Reward.entries[it] } }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LabeledField("Risk") { PickOne(Risk.entries.map { it.label }, risk.ordinal) { risk = Risk.entries[it] } }
+                    HelpChip(Help.frontierMeasures)
+                }
+            }
+        }
     }
-    Spacer(Modifier.height(12.dp))
     when (outcome) {
-        is FrontierModel.Problem -> Text(outcome.message, color = Palette.negative)
-        is FrontierModel.Ok -> FrontierResultView(outcome.result, library, target) { target = it }
+        is FrontierModel.Problem -> {
+            measures()
+            Text(outcome.message, color = Palette.negative)
+        }
+        is FrontierModel.Ok -> FrontierResultView(outcome.result, library, target, measures) { target = it }
     }
 }
 
@@ -70,28 +80,37 @@ private fun PickOne(labels: List<String>, selected: Int, tooltips: List<String>?
 }
 
 @Composable
-private fun FrontierResultView(f: FrontierResult, library: Library, target: Target, onTarget: (Target) -> Unit) {
+private fun FrontierResultView(f: FrontierResult, library: Library, target: Target, measures: @Composable () -> Unit, onTarget: (Target) -> Unit) {
     fun name(i: Int) = FrontierModel.shortName(f.ids[i], library)
     val best = f.best(Target.AT_YOUR_RISK)
     val better = best != null && best.reward > f.yours.reward + 0.00005
     val span = "${f.years.first}–${f.years.last}"
-    Headline(
+    val bestPerRisk = f.best(Target.PER_RISK)
+    AnswerCard(
         if (better) "A better mix: ${pct(best!!.reward)} against your ${pct(f.yours.reward)}" else "Your mix was on the frontier",
         buildString {
             append("Your mix ${f.reward.did(f.yours.reward)} over $span, with ${f.risk.phrase} of ${pct(f.yours.risk)}. ")
-            append("Of ${f.cloud.size} mixes of these holdings, in steps of ${FrontierModel.percentText(f.stepPercent / 100)} and then refined to the whole percent, ")
-            if (better) {
-                append("the best with no more ${f.risk.phrase} than yours was ${FrontierModel.describe(best!!.weights, f.ids, library)}. ")
-                append("That is hindsight: the table below shows how the answer moves when the years change a little.")
-            } else {
-                append("none did better without more ${f.risk.phrase}.")
-            }
+            if (better) append("The best of ${f.cloud.size} mixes with no more ${f.risk.phrase}: ${FrontierModel.describe(best!!.weights, f.ids, library)}.")
+            else append("None of ${f.cloud.size} mixes did better without more ${f.risk.phrase}.")
             f.narrowedFrom?.let { append(" A holding at 0% covers fewer years, so the frontier uses $span, not ${it.first}–${it.last}.") }
         },
         Help.frontier,
+        stats = listOfNotNull(
+            Stat("Yours, ${f.reward.short}", pct(f.yours.reward)),
+            best?.takeIf { better }?.let { Stat("Best at your risk", pct(it.reward), Palette.c) },
+            Stat("Yours, per unit of risk", perRisk(f.yours)),
+            bestPerRisk?.let { Stat("Best per unit of risk", perRisk(it), Palette.negative) },
+        ),
+        controls = measures,
     )
 
-    Section("Every mix of your holdings, $span", Help.frontierChart)
+    Section("Every mix of your holdings, $span", Help.frontierChart) { FrontierChart(f, library, target, better, best) }
+    Section("How the best mix moves with the years you look at", Help.frontierSwing) { FrontierTable(f, library, target, onTarget) }
+}
+
+@Composable
+private fun FrontierChart(f: FrontierResult, library: Library, target: Target, better: Boolean, best: FrontierPoint?) {
+    fun name(i: Int) = FrontierModel.shortName(f.ids[i], library)
     // The table's own best gets a dot too, so its rows and the chart point at the same mix.
     val tableBest = f.best(target)?.takeIf { target != Target.AT_YOUR_RISK }
     fun card(p: FrontierPoint): () -> String = {
@@ -133,15 +152,18 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
                 Dot("Your mix", f.yours.risk, f.yours.reward, Color(0xFF222222), large = true),
             ),
     )
-    Text("Across: ${f.risk.phrase}, after inflation. Up: ${f.reward.label.replaceFirstChar { it.lowercase() }.replace("sAFEMAX", "SAFEMAX")}. Point at any dot to see its mix.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 56.dp))
+    Text("Across: ${f.risk.phrase}, after inflation. Up: ${f.reward.label.replaceFirstChar { it.lowercase() }.replace("sAFEMAX", "SAFEMAX")}. Point at any dot to see its mix.", style = MaterialTheme.typography.bodySmall, color = muted(), modifier = Modifier.padding(start = 56.dp))
+}
 
-    Section("The best mix, by which years you look at", Help.frontierSwing)
+@Composable
+private fun FrontierTable(f: FrontierResult, library: Library, target: Target, onTarget: (Target) -> Unit) {
+    fun name(i: Int) = FrontierModel.shortName(f.ids[i], library)
     LabeledField("Best") { PickOne(Target.entries.map { it.label }, target.ordinal, Target.entries.map { it.tip }) { onTarget(Target.entries[it]) } }
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(bottom = 6.dp)) {
         f.ids.indices.forEach { i ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).background(Palette.holding(i)))
+                Swatch(Palette.holding(i))
                 Spacer(Modifier.width(6.dp))
                 Text(name(i), style = MaterialTheme.typography.bodySmall)
             }
@@ -166,8 +188,10 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
             }
         }
         HorizontalDivider()
-        for (row in f.windows) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        f.windows.forEachIndexed { r, row ->
+            // Every other row tinted, so a long row reads straight across.
+            val stripe = if (r % 2 == 1) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else Color.Transparent
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(stripe)) {
                 val rowBest = row.best(target)
                 @Composable fun cell(text: String, w: Float, ranked: Boolean) =
                     Text(text, fontWeight = if (ranked) FontWeight.SemiBold else null, modifier = Modifier.weight(w).padding(4.dp))
@@ -178,7 +202,7 @@ private fun FrontierResultView(f: FrontierResult, library: Library, target: Targ
                 cell(rowBest?.let { perRisk(it) } ?: "—", 1.1f, ranksOnRatio)
                 Column(Modifier.weight(3.2f).padding(4.dp)) {
                     rowBest?.let { MixBar(it) }
-                    Text(rowBest?.let { FrontierModel.describe(it.weights, f.ids, library) } ?: "No mix was as safe as yours.", style = MaterialTheme.typography.bodySmall)
+                    Text(rowBest?.let { FrontierModel.describe(it.weights, f.ids, library) } ?: "No mix was as safe as yours.", style = MaterialTheme.typography.bodySmall, color = muted())
                 }
             }
         }
